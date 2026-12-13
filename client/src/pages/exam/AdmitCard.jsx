@@ -48,7 +48,7 @@ const AdmitCard = () => {
         : ["Cash"];
 
     const examsQuery = useExams();
-    const exams = useMemo(() => examsQuery.data || [], [examsQuery.data]);
+    const exams = useMemo(() => (examsQuery.data || []).filter((e) => !e.isCombined), [examsQuery.data]);
 
     const [chosenExamId, setChosenExamId] = useState("");
     const selectedExamId = chosenExamId || exams.find((e) => e.isActive)?._id || exams[0]?._id || "";

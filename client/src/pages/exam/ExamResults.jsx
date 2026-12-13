@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../../services/api";
 import { getSettings } from "../../services/settingsCache";
 import Toast from "../../components/Toast";
@@ -8,6 +8,8 @@ import { Download, Printer } from "lucide-react";
 
 const ExamResults = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const queryExamId = searchParams.get("examId") || "";
   const [exams, setExams] = useState([]);
   const [systemSettings, setSystemSettings] = useState(null);
   const [examId, setExamId] = useState("");
@@ -26,9 +28,10 @@ const ExamResults = () => {
     ]).then(([examRes, settingsRes]) => {
       setExams(examRes.data.exams || []);
       setSystemSettings(settingsRes.data);
+      if (queryExamId) setExamId(queryExamId);
     }).catch(() => setToast({ message: "Failed to load exams.", type: "error" }))
       .finally(() => setInitializing(false));
-  }, []);
+  }, [queryExamId]);
 
   useEffect(() => {
     const afterPrint = () => {
@@ -97,7 +100,7 @@ const ExamResults = () => {
       const url = window.URL.createObjectURL(new Blob([res.data]));
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${results?.exam?.examName || "Exam"}_${className}_Result.xlsx`;
+      a.download = `${results?.exam?.examName || "Exam"}_${className}_${isCombined ? "Combined" : "Result"}.xlsx`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -117,6 +120,8 @@ const ExamResults = () => {
 
   const passCount = results?.results?.filter((r) => r.status === "Pass").length || 0;
   const totalCount = results?.results?.length || 0;
+  const selectedExam = exams.find((ex) => ex._id === examId);
+  const isCombined = Boolean(results?.exam?.isCombined || selectedExam?.isCombined);
 
   if (initializing) {
     return (
@@ -130,7 +135,11 @@ const ExamResults = () => {
     <div className="p-6 max-w-6xl mx-auto">
       <div className="mb-6">
         <h1 className="text-3xl font-bold text-slate-800">Exam Results</h1>
-        <p className="text-sm text-gray-500 mt-1">View results, merit list, and report cards</p>
+        <p className="text-sm text-gray-500 mt-1">
+          {isCombined
+            ? "Combined result — computed from all existing exams and attendance"
+            : "View results, merit list, and report cards"}
+        </p>
       </div>
 
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
@@ -144,7 +153,9 @@ const ExamResults = () => {
               className="w-full border border-gray-200 rounded-xl p-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-400 transition">
               <option value="">Select Exam</option>
               {exams.map((ex) => (
-                <option key={ex._id} value={ex._id}>{ex.examName} ({ex.academicSession})</option>
+                <option key={ex._id} value={ex._id}>
+                  {ex.isCombined ? "[Combined] " : ""}{ex.examName} ({ex.academicSession})
+                </option>
               ))}
             </select>
           </div>
@@ -179,14 +190,23 @@ const ExamResults = () => {
               className="flex-1 px-4 py-3 bg-teal-600 text-white rounded-xl text-sm font-semibold hover:bg-teal-700 transition disabled:opacity-50 flex items-center justify-center gap-2">
               Result Sheet
             </button>
-            <button onClick={() => handlePublish(true)} disabled={totalCount === 0}
-              className="flex-1 px-4 py-3 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 transition disabled:opacity-50">
-              Publish
-            </button>
-            <button onClick={() => handlePublish(false)} disabled={totalCount === 0}
-              className="flex-1 px-4 py-3 bg-gray-600 text-white rounded-xl text-sm font-semibold hover:bg-gray-700 transition disabled:opacity-50">
-              Unpublish
-            </button>
+            {!isCombined && (
+              <>
+                <button onClick={() => handlePublish(true)} disabled={totalCount === 0}
+                  className="flex-1 px-4 py-3 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 transition disabled:opacity-50">
+                  Publish
+                </button>
+                <button onClick={() => handlePublish(false)} disabled={totalCount === 0}
+                  className="flex-1 px-4 py-3 bg-gray-600 text-white rounded-xl text-sm font-semibold hover:bg-gray-700 transition disabled:opacity-50">
+                  Unpublish
+                </button>
+              </>
+            )}
+            {isCombined && (
+              <div className="flex-1 px-4 py-3 rounded-xl bg-fuchsia-50 text-fuchsia-700 text-xs font-semibold flex items-center justify-center">
+                Combined results are always live and published.
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -208,7 +228,11 @@ const ExamResults = () => {
           {totalCount === 0 ? (
             <div className="p-12 text-center">
               <p className="text-4xl mb-3">🎓</p>
-              <p className="text-gray-400 text-sm">No results yet for this exam and class. Enter marks first.</p>
+              <p className="text-gray-400 text-sm">
+                {isCombined
+                  ? "No existing exam results found for this class yet. Add results to the regular exams first."
+                  : "No results yet for this exam and class. Enter marks first."}
+              </p>
             </div>
           ) : (
             <div className="overflow-x-auto">

@@ -65,7 +65,7 @@ const MarksEntry = () => {
       api.get("/exams"),
       getSettings(),
     ]).then(([examRes, settingsRes]) => {
-      setExams(examRes.data.exams || []);
+      setExams((examRes.data.exams || []).filter((e) => !e.isCombined));
       setSystemSettings(settingsRes.data);
     }).catch(() => {
       setToast({ message: "Failed to load exams.", type: "error" });

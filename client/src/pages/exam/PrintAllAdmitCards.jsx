@@ -147,7 +147,7 @@ const PrintAllAdmitCards = () => {
   const [printMode, setPrintMode] = useState(false);
 
   const examsQuery = useExams();
-  const exams = useMemo(() => examsQuery.data || [], [examsQuery.data]);
+  const exams = useMemo(() => (examsQuery.data || []).filter((e) => !e.isCombined), [examsQuery.data]);
 
   /* The exam in the URL wins; otherwise the active exam, otherwise the first
      one. Derived instead of stored so the list arriving from the shared cache

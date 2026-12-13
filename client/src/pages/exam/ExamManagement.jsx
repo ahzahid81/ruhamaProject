@@ -37,10 +37,16 @@ const ExamManagement = () => {
           <h1 className="text-3xl font-bold text-slate-800">Exam Management</h1>
           <p className="text-sm text-gray-500 mt-1">Configure exams, subjects, and schedules</p>
         </div>
-        <Link to="/exam/management/new"
-          className="px-4 py-2.5 bg-emerald-600 text-white rounded-xl text-sm font-semibold hover:bg-emerald-700 transition flex items-center gap-1.5 shadow-sm">
-          <span>+</span> New Exam
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link to="/exam/combined/new"
+            className="px-4 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 transition flex items-center gap-1.5 shadow-sm">
+            <span>+</span> New Combine
+          </Link>
+          <Link to="/exam/management/new"
+            className="px-4 py-2.5 bg-emerald-600 text-white rounded-xl text-sm font-semibold hover:bg-emerald-700 transition flex items-center gap-1.5 shadow-sm">
+            <span>+</span> New Exam
+          </Link>
+        </div>
       </div>
 
       {toast && <Toast message={toast.text} type={toast.type} onClose={() => setToast(null)} />}
@@ -73,13 +79,23 @@ const ExamManagement = () => {
                   <div className="flex items-center gap-3 mb-1">
                     <h3 className="font-bold text-slate-800 text-lg">{exam.examName}</h3>
                     <span className="text-xs font-mono font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg">{exam.examCode}</span>
+                    {exam.isCombined && (
+                      <span className="inline-block px-2 py-0.5 rounded-lg text-[10px] font-semibold uppercase bg-fuchsia-50 text-fuchsia-600">
+                        Combined
+                      </span>
+                    )}
                     <span className={`inline-block px-2 py-0.5 rounded-lg text-[10px] font-semibold uppercase ${exam.isActive ? "bg-emerald-50 text-emerald-600" : "bg-gray-100 text-gray-400"}`}>
                       {exam.isActive ? "Active" : "Inactive"}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
                     <span className="px-2 py-0.5 bg-gray-100 rounded-lg font-medium">Session {exam.academicSession}</span>
-                    {exam.requiredFees?.length > 0 && (
+                    {exam.isCombined && (
+                      <span className="text-fuchsia-600 font-medium">
+                        Attendance weight {Number(exam.combineAttendanceWeight) || 0}%
+                      </span>
+                    )}
+                    {!exam.isCombined && exam.requiredFees?.length > 0 && (
                       <span className="text-amber-600 font-medium">{exam.requiredFees.length} required fee{exam.requiredFees.length !== 1 && "s"}</span>
                     )}
                     {exam.remarks && <span className="text-gray-400">— {exam.remarks}</span>}
@@ -87,12 +103,23 @@ const ExamManagement = () => {
                 </div>
                 <div className="text-right flex-shrink-0">
                   <div className="flex gap-1.5">
-                    <Link to={`/exam/admit-card/print-all?examId=${exam._id}`}
-                      className="px-3 py-1.5 bg-emerald-50 text-emerald-600 rounded-lg text-xs font-semibold hover:bg-emerald-100 transition">Print All</Link>
-                    <Link to={`/exam/management/${exam._id}/subjects`} state={{ exam }}
-                      className="px-3 py-1.5 bg-indigo-50 text-indigo-600 rounded-lg text-xs font-semibold hover:bg-indigo-100 transition">Subjects</Link>
-                    <Link to={`/exam/management/${exam._id}/edit`} state={{ exam }}
-                      className="px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg text-xs font-semibold hover:bg-blue-100 transition">Edit</Link>
+                    {exam.isCombined ? (
+                      <>
+                        <Link to={`/exam/results?examId=${exam._id}`}
+                          className="px-3 py-1.5 bg-fuchsia-50 text-fuchsia-600 rounded-lg text-xs font-semibold hover:bg-fuchsia-100 transition">Results</Link>
+                        <Link to={`/exam/combined/${exam._id}/edit`} state={{ exam }}
+                          className="px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg text-xs font-semibold hover:bg-blue-100 transition">Edit</Link>
+                      </>
+                    ) : (
+                      <>
+                        <Link to={`/exam/admit-card/print-all?examId=${exam._id}`}
+                          className="px-3 py-1.5 bg-emerald-50 text-emerald-600 rounded-lg text-xs font-semibold hover:bg-emerald-100 transition">Print All</Link>
+                        <Link to={`/exam/management/${exam._id}/subjects`} state={{ exam }}
+                          className="px-3 py-1.5 bg-indigo-50 text-indigo-600 rounded-lg text-xs font-semibold hover:bg-indigo-100 transition">Subjects</Link>
+                        <Link to={`/exam/management/${exam._id}/edit`} state={{ exam }}
+                          className="px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg text-xs font-semibold hover:bg-blue-100 transition">Edit</Link>
+                      </>
+                    )}
                     <button onClick={() => setDeleteConfirm({ message: `Delete "${exam.examName}"? This cannot be undone.`, action: () => deleteExam(exam._id) })}
                       className="px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-semibold hover:bg-red-100 transition">Delete</button>
                   </div>

@@ -60,6 +60,7 @@ import PaymentHistory from "./pages/payment/PaymentHistory";
 import FeeCategoryForm from "./pages/admin/FeeCategoryForm";
 import ClassRateForm from "./pages/admin/ClassRateForm";
 import ExamForm from "./pages/exam/ExamForm";
+import CombineForm from "./pages/exam/CombineForm";
 import ExamSubjects from "./pages/exam/ExamSubjects";
 import TeacherEdit from "./pages/TeacherEdit";
 import AdminEntryEdit from "./pages/AdminEntryEdit";
@@ -440,6 +441,24 @@ function App() {
 
                 <ExamSubjects />
 
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Combined Result (computed, no marks entry) */}
+          <Route
+            path="/exam/combined/new"
+            element={
+              <ProtectedRoute adminOnly={true}>
+                <CombineForm />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/exam/combined/:id/edit"
+            element={
+              <ProtectedRoute adminOnly={true}>
+                <CombineForm />
               </ProtectedRoute>
             }
           />

@@ -60,7 +60,7 @@ export default function ExamAttendance() {
   const handleDecodedRef = useRef(null);
 
   const examsQuery = useExams();
-  const exams = useMemo(() => examsQuery.data || [], [examsQuery.data]);
+  const exams = useMemo(() => (examsQuery.data || []).filter((e) => !e.isCombined), [examsQuery.data]);
   const selectedExamId =
     chosenExamId || exams.find((e) => e.isActive)?._id || exams[0]?._id || "";
 

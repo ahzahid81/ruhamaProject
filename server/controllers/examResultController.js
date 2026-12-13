@@ -1,6 +1,7 @@
 const ExamResult = require("../models/ExamResult");
 const ExamSubject = require("../models/ExamSubject");
 const ExamSetting = require("../models/ExamSetting");
+const ExamAttendance = require("../models/ExamAttendance");
 const Student = require("../models/Student");
 const { sortStudents } = require("../utils/sort");
 
@@ -119,6 +120,263 @@ const normalizeHifz = (result) => {
 };
 
 // ==========================================
+// COMBINED EXAM HELPERS
+//
+// A combined exam is a virtual exam (ExamSetting.isCombined). It has no
+// marks of its own — its result is derived from every other exam in the
+// same academic session. Each source exam contributes its percentage, then
+// attendance is blended in using the user-selected weight.
+// ==========================================
+
+const round1 = (value) => Math.round((Number(value) || 0) * 10) / 10;
+
+const combinedExamPayload = (exam) => ({
+  _id: exam._id,
+  examName: exam.examName,
+  examCode: exam.examCode,
+  academicSession: exam.academicSession,
+  isCombined: true,
+  combineAttendanceWeight: exam.combineAttendanceWeight,
+});
+
+const ATTENDANCE_SUBJECT = {
+  _id: "attendance",
+  subjectName: "Attendance",
+  fullMarks: 100,
+  passMarks: 33,
+  order: 9999,
+};
+
+const buildCombinedData = async (exam, className, options = {}) => {
+  const sourceExams = await ExamSetting.find({
+    academicSession: exam.academicSession,
+    isCombined: { $ne: true },
+  }).sort({ createdAt: 1, _id: 1 });
+
+  const sourceExamIds = sourceExams.map((e) => e._id);
+
+  const rawResults = sourceExamIds.length
+    ? await ExamResult.find({ exam: { $in: sourceExamIds }, className }).populate(
+        "student",
+        "photo studentId name className section"
+      )
+    : [];
+
+  const results = rawResults.map((r) => normalizeHifz(normalizeAbsent(r.toObject())));
+
+  const attendance = sourceExamIds.length
+    ? await ExamAttendance.find({ exam: { $in: sourceExamIds }, className })
+    : [];
+
+  let students = await sortStudents(
+    await Student.find({
+      className,
+      status: { $ne: "Inactive" },
+      session: exam.academicSession,
+    }).lean()
+  );
+
+  const resultsByStudent = new Map();
+  results.forEach((r) => {
+    const sid = String(r.student?._id || r.student);
+    if (!resultsByStudent.has(sid)) resultsByStudent.set(sid, {});
+    resultsByStudent.get(sid)[String(r.exam)] = r;
+  });
+
+  const attendanceByStudent = new Map();
+  attendance.forEach((a) => {
+    const sid = String(a.student);
+    const rec = attendanceByStudent.get(sid) || { markedDays: 0, presentDays: 0 };
+    rec.markedDays += 1;
+    if (a.status === "Present" || a.status === "Late") rec.presentDays += 1;
+    attendanceByStudent.set(sid, rec);
+  });
+
+  // Pull in any student that has a result but is no longer in the roster
+  // (e.g. marked inactive mid-session) so their result is not dropped.
+  const knownStudents = new Set(students.map((s) => String(s._id)));
+  results.forEach((r) => {
+    const st = r.student;
+    if (st && typeof st === "object" && st._id && !knownStudents.has(String(st._id))) {
+      students.push({
+        _id: st._id,
+        studentId: st.studentId,
+        name: st.name,
+        className: st.className || className,
+        section: st.section || "",
+        photo: st.photo,
+      });
+      knownStudents.add(String(st._id));
+    }
+  });
+
+  if (options.studentId) {
+    students = students.filter((s) => String(s._id) === String(options.studentId));
+  } else {
+    students = students.filter((s) => resultsByStudent.has(String(s._id)));
+  }
+
+  const usedExamIds = new Set(results.map((r) => String(r.exam)));
+  const examSubjects = sourceExams
+    .filter((e) => usedExamIds.has(String(e._id)))
+    .map((e, index) => {
+      const totals = results
+        .filter((r) => String(r.exam) === String(e._id))
+        .map((r) => Number(r.totalFullMarks) || 0);
+      const fullMarks = totals.length ? Math.max(...totals) : 100;
+      return {
+        _id: e._id,
+        subjectName: e.examName,
+        fullMarks,
+        passMarks: Math.round(fullMarks * 0.33),
+        order: index,
+      };
+    });
+
+  const subjectList = [...examSubjects, ATTENDANCE_SUBJECT];
+
+  const weight = Math.max(
+    0,
+    Math.min(100, Number(exam.combineAttendanceWeight) || 0)
+  );
+
+  const rows = students.map((s) => {
+    const sid = String(s._id);
+    const examResults = resultsByStudent.get(sid) || {};
+    const att = attendanceByStudent.get(sid) || { markedDays: 0, presentDays: 0 };
+
+    let totalFull = 0;
+    let totalObtained = 0;
+    const entries = [];
+
+    examSubjects.forEach((sub) => {
+      const r = examResults[String(sub._id)];
+      if (!r) return;
+      totalFull += Number(r.totalFullMarks) || 0;
+      totalObtained += Number(r.totalObtained) || 0;
+      entries.push({
+        subject: sub._id,
+        subjectName: sub.subjectName,
+        fullMarks: Number(r.totalFullMarks) || 0,
+        passMarks: Math.round((Number(r.totalFullMarks) || 0) * 0.33),
+        obtainedMarks: Number(r.totalObtained) || 0,
+        grade: r.grade,
+        gradePoint: Number(r.gpa) || 0,
+        status: r.status,
+      });
+    });
+
+    const examPercentage = totalFull ? round1((totalObtained / totalFull) * 100) : 0;
+    const attendancePercentage = att.markedDays
+      ? round1((att.presentDays / att.markedDays) * 100)
+      : 0;
+    const useAttendance = weight > 0 && att.markedDays > 0;
+    const finalPercentage = useAttendance
+      ? round1(
+          examPercentage * ((100 - weight) / 100) +
+            attendancePercentage * (weight / 100)
+        )
+      : examPercentage;
+
+    const attGrade = getGrade(attendancePercentage, 33, 100);
+    entries.push({
+      subject: null,
+      subjectName: "Attendance",
+      fullMarks: 100,
+      passMarks: 33,
+      obtainedMarks: att.markedDays ? attendancePercentage : 0,
+      grade: att.markedDays ? attGrade.grade : "Abs",
+      gradePoint: att.markedDays ? attGrade.gradePoint : 0,
+      status: att.markedDays ? attGrade.status : "Absent",
+    });
+
+    const finalGrade = getGrade(finalPercentage, 33, 100);
+    const isAbsent = totalFull > 0 && totalObtained === 0;
+    const division = getDivision(isAbsent ? 0 : finalGrade.gradePoint);
+
+    return {
+      _id: s._id,
+      exam: exam._id,
+      student: s,
+      studentName: s.name,
+      studentId: s.studentId,
+      className,
+      academicSession: exam.academicSession,
+      entries,
+      isHifz: false,
+      totalFullMarks: 100,
+      totalObtained: finalPercentage,
+      percentage: finalPercentage,
+      gpa: isAbsent ? 0 : finalGrade.gradePoint,
+      grade: isAbsent ? "Abs" : finalGrade.grade,
+      division: division.division,
+      status: isAbsent ? "Absent" : finalGrade.status,
+      examPercentage,
+      attendance: {
+        markedDays: att.markedDays,
+        presentDays: att.presentDays,
+        percentage: attendancePercentage,
+        weight,
+      },
+    };
+  });
+
+  return { examSubjects, subjectList, rows };
+};
+
+const sortCombinedRows = (rows) =>
+  rows.slice().sort((a, b) => {
+    const c = b.percentage - a.percentage;
+    if (c !== 0) return c;
+    const g = b.gpa - a.gpa;
+    if (g !== 0) return g;
+    return String(a.studentId).localeCompare(String(b.studentId), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    });
+  });
+
+const combinedStudentsPayload = (subjectList, rows, className, exam) => {
+  const students = rows.map((row) => {
+    const entryMap = {};
+    row.entries.forEach((e) => {
+      entryMap[e.subject ? String(e.subject) : "attendance"] = e;
+    });
+    const marks = subjectList.map((sub) => {
+      const e = entryMap[String(sub._id)];
+      return {
+        subjectId: sub._id,
+        subjectName: sub.subjectName,
+        fullMarks: sub.fullMarks,
+        passMarks: sub.passMarks,
+        obtainedMarks: e ? e.obtainedMarks : "",
+        grade: e ? e.grade : "",
+        status: e ? e.status : "",
+      };
+    });
+    return {
+      studentId: row.student._id,
+      studentCode: row.student.studentId,
+      name: row.student.name,
+      section: row.student.section,
+      photo: row.student.photo,
+      isHifz: false,
+      saved: true,
+      resultId: null,
+      marks,
+    };
+  });
+
+  return {
+    success: true,
+    exam: combinedExamPayload(exam),
+    className,
+    subjects: subjectList,
+    students,
+  };
+};
+
+// ==========================================
 // GET STUDENTS FOR MARKS ENTRY
 // ==========================================
 
@@ -134,6 +392,13 @@ const getStudentsForMarks = async (req, res) => {
     const exam = await ExamSetting.findById(examId);
     if (!exam) {
       return res.status(404).json({ success: false, message: "Exam not found." });
+    }
+
+    if (exam.isCombined) {
+      const { subjectList, rows } = await buildCombinedData(exam, className);
+      return res
+        .status(200)
+        .json(combinedStudentsPayload(subjectList, rows, className, exam));
     }
 
     const subjects = await ExamSubject.find({ exam: examId, className }).sort({ order: 1, subjectName: 1 });
@@ -209,6 +474,12 @@ const saveMarks = async (req, res) => {
     const exam = await ExamSetting.findById(examId);
     if (!exam) {
       return res.status(404).json({ success: false, message: "Exam not found." });
+    }
+    if (exam.isCombined) {
+      return res.status(400).json({
+        success: false,
+        message: "Combined exams are computed automatically and have no marks entry.",
+      });
     }
     if (!className || !Array.isArray(students)) {
       return res.status(400).json({ success: false, message: "className and students array are required." });
@@ -331,6 +602,84 @@ const exportResults = async (req, res) => {
       return res.status(404).json({ success: false, message: "Exam not found." });
     }
 
+    if (exam.isCombined) {
+      if (!className) {
+        return res.status(400).json({ success: false, message: "className is required." });
+      }
+
+      const { examSubjects, rows } = await buildCombinedData(exam, className);
+      const sorted = sortCombinedRows(rows);
+
+      const header = [
+        "Serial",
+        "ID",
+        "Name",
+        "Section",
+        ...examSubjects.map((s) => `${s.subjectName} (${s.fullMarks})`),
+        "Attendance %",
+        "Combined %",
+        "GPA",
+        "Grade",
+        "Status",
+      ];
+
+      const rowsData = sorted.map((r, i) => {
+        const byExam = {};
+        r.entries.forEach((e) => {
+          if (e.subject) byExam[String(e.subject)] = e;
+        });
+        const cells = examSubjects.map((s) => {
+          const e = byExam[String(s._id)];
+          return e ? e.obtainedMarks : "";
+        });
+        return [
+          i + 1,
+          r.studentId,
+          r.studentName,
+          r.className,
+          ...cells,
+          `${r.attendance.percentage}%`,
+          `${r.percentage}%`,
+          r.gpa.toFixed(2),
+          r.grade || "",
+          r.status || "",
+        ];
+      });
+
+      const sheetName = (className || "All").slice(0, 31);
+      const title = `${exam.examName} \u2014 ${sheetName} Combined Result`;
+      const meta = `Academic Session: ${exam.academicSession} | Attendance Weight: ${Number(exam.combineAttendanceWeight) || 0}% | Total Students: ${sorted.length}`;
+      const ws = XLSX.utils.aoa_to_sheet([[title], [meta], [], header, ...rowsData]);
+
+      ws["!cols"] = [
+        { wch: 8 },
+        { wch: 12 },
+        { wch: 28 },
+        { wch: 8 },
+        ...examSubjects.map(() => ({ wch: 18 })),
+        { wch: 14 },
+        { wch: 14 },
+        { wch: 8 },
+        { wch: 8 },
+        { wch: 10 },
+      ];
+      ws["!merges"] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: header.length - 1 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: header.length - 1 } },
+      ];
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, sheetName);
+
+      const buffer = XLSX.write(wb, { bookType: "xlsx", type: "buffer" });
+      const safeClass = (className || "All").replace(/[^a-zA-Z0-9\-_ ]/g, "");
+      const filename = `${exam.examName.replace(/[^a-zA-Z0-9\-_ ]/g, "")}_${safeClass}_Combined.xlsx`;
+
+      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      res.setHeader("Content-Disposition", `attachment; filename="${encodeURIComponent(filename)}"`);
+      return res.send(buffer);
+    }
+
     const subjects = await ExamSubject.find({ exam: examId, className }).sort({ order: 1, subjectName: 1 });
 
     const filter = { exam: examId };
@@ -439,6 +788,34 @@ const getResults = async (req, res) => {
       return res.status(404).json({ success: false, message: "Exam not found." });
     }
 
+    if (exam.isCombined) {
+      if (!className) {
+        return res.status(400).json({ success: false, message: "className is required." });
+      }
+      const { examSubjects, rows } = await buildCombinedData(exam, className);
+      const results = sortCombinedRows(rows);
+
+      let lastRank = 0;
+      results.forEach((r, i) => {
+        const sameAsPrev =
+          i > 0 &&
+          r.totalObtained === results[i - 1].totalObtained &&
+          r.gpa === results[i - 1].gpa;
+        r.position = sameAsPrev ? lastRank : i + 1;
+        lastRank = r.position;
+        r.totalStudents = results.length;
+        r.resultPublished = true;
+      });
+
+      return res.status(200).json({
+        success: true,
+        exam: combinedExamPayload(exam),
+        className,
+        subjects: examSubjects,
+        results,
+      });
+    }
+
     const subjects = await ExamSubject.find({ exam: examId, className }).sort({ order: 1, subjectName: 1 });
 
     const filter = { exam: examId };
@@ -496,6 +873,43 @@ const getResult = async (req, res) => {
       return res.status(404).json({ success: false, message: "Student not found." });
     }
 
+    if (exam.isCombined) {
+      const { rows } = await buildCombinedData(exam, student.className, {
+        studentId: student._id,
+      });
+      const hasExamEntries = rows[0]?.entries?.some((e) => e.subject);
+      const combinedResult =
+        hasExamEntries
+          ? rows[0]
+          : {
+              entries: [],
+              totalFullMarks: 0,
+              totalObtained: 0,
+              percentage: 0,
+              gpa: 0,
+              grade: "",
+              division: "",
+              status: "Not Submitted",
+            };
+
+      return res.status(200).json({
+        success: true,
+        exam: combinedExamPayload(exam),
+        student: {
+          _id: student._id,
+          studentId: student.studentId,
+          name: student.name,
+          className: student.className,
+          section: student.section,
+          photo: student.photo,
+          fatherName: student.fatherName,
+          motherName: student.motherName,
+          dateOfBirth: student.dateOfBirth,
+        },
+        result: combinedResult,
+      });
+    }
+
     let result = await ExamResult.findOne({ exam: examId, student: studentId });
 
     if (result) {
@@ -536,6 +950,19 @@ const publishResults = async (req, res) => {
   try {
     const { examId } = req.params;
     const { className, published } = req.body;
+
+    const exam = await ExamSetting.findById(examId);
+    if (!exam) {
+      return res.status(404).json({ success: false, message: "Exam not found." });
+    }
+
+    if (exam.isCombined) {
+      return res.status(200).json({
+        success: true,
+        message: "Combined results are computed live from the existing exams.",
+        modifiedCount: 0,
+      });
+    }
 
     const filter = { exam: examId };
     if (className) filter.className = className;

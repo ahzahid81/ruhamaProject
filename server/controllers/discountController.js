@@ -10,7 +10,10 @@ const getStudentDiscounts = async (req, res) => {
   try {
     const { studentId } = req.params;
 
-    const discounts = await StudentFeeDiscount.find({ student: studentId })
+    const discounts = await StudentFeeDiscount.find({
+      student: studentId,
+      academicSession: req.activeSession,
+    })
       .populate("createdBy", "name")
       .sort({ createdAt: -1 });
 
@@ -63,7 +66,7 @@ const saveDiscount = async (req, res) => {
     }
 
     const feeCategoryDoc = feeCategory ? await FeeCategory.findById(feeCategory) : null;
-    const session = academicSession || student.session || String(new Date().getFullYear());
+    const session = academicSession || req.activeSession;
 
     const filter = {
       student: studentId,

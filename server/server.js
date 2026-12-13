@@ -8,6 +8,7 @@ const dotenv = require("dotenv");
 const compression = require("compression");
 
 const connectDB = require("./config/db");
+const sessionContext = require("./middlewares/sessionContext");
 
 const authRoutes = require("./routes/authRoutes");
 const reportRoutes = require("./routes/reportRoutes");
@@ -40,6 +41,8 @@ const app = express();
 app.use(cors());
 
 app.use(express.json());
+
+app.use(sessionContext);
 
 app.use(
   "/uploads",

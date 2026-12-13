@@ -452,7 +452,7 @@ const importStudents = async (req, res) => {
 
                 const admissionNo =
                     await generateAdmissionNo(
-                        "2026"
+                        req.activeSession
                     );
 // --------------------------
                 // CREATE
@@ -479,7 +479,7 @@ const importStudents = async (req, res) => {
 
                     section: "A",
 
-                    session: "2026",
+                    session: req.activeSession,
 
                     studentType:
                         getStudentType(
@@ -618,7 +618,7 @@ const createStudent = async (req, res) => {
 
             section = "A",
 
-            session = "2026",
+            session,
 
             studentType = "Regular",
 
@@ -671,6 +671,8 @@ const createStudent = async (req, res) => {
         } = req.body;
 
 
+        const activeSession = session || req.activeSession;
+
 
         // ==========================
         // REQUIRED VALIDATION
@@ -717,7 +719,7 @@ const createStudent = async (req, res) => {
 
                 gender,
 
-                session
+                activeSession
 
             );
 
@@ -733,7 +735,7 @@ const createStudent = async (req, res) => {
 
             await generateAdmissionNo(
 
-                session
+                activeSession
 
             );
 
@@ -814,7 +816,7 @@ const createStudent = async (req, res) => {
                 section,
 
 
-                session,
+                session: activeSession,
 
 
                 studentType,
@@ -941,6 +943,8 @@ const getStudents = async (req, res) => {
 
         const filter = {};
 
+        filter.session = req.activeSession;
+
         if (className)
             filter.className = className;
 
@@ -1021,6 +1025,8 @@ const getStudentsManage = async (req, res) => {
     try {
 
         const filter = {};
+
+        filter.session = req.activeSession;
 
         if (req.query.className)
             filter.className = req.query.className;
@@ -1485,6 +1491,8 @@ const searchStudents = async (req, res) => {
 
         const students = await sortStudents(
             await Student.find({
+
+                session: req.activeSession,
 
                 $or: [
 

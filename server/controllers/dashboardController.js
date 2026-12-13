@@ -30,6 +30,7 @@ const monthRange = () => {
 const collectSummary = async ({ monthStart, monthEnd, session }) => {
   const payments = await Payment.find({
     isVoided: false,
+    academicSession: session,
     receiveDate: { $gte: monthStart, $lte: monthEnd },
   });
 
@@ -95,7 +96,7 @@ const getSummary = async (req, res) => {
   try {
     const user = req.user;
     const role = user.role;
-    const session = "2026";
+    const session = req.activeSession;
     const { start: dayStart, end: dayEnd } = dayRange();
     const { start: monthStart, end: monthEnd } = monthRange();
 
@@ -146,15 +147,16 @@ const getSummary = async (req, res) => {
     // ---- ADMIN / ACCOUNT-MANAGER (shared financial base) ----
     const [studentCount, teacherCount, todayAttendance, examCount, finance] =
       await Promise.all([
-        Student.countDocuments({ status: "Active" }),
+        Student.countDocuments({ status: "Active", session }),
         Teacher.countDocuments(),
-        Attendance.countDocuments({ date: { $gte: dayStart, $lte: dayEnd } }),
-        ExamResult.distinct("exam"),
+        Attendance.countDocuments({ date: { $gte: dayStart, $lte: dayEnd }, academicSession: session }),
+        ExamResult.distinct("exam", { academicSession: session }),
         collectSummary({ monthStart, monthEnd, session }),
       ]);
 
     const todayPayments = await Payment.find({
       isVoided: false,
+      academicSession: session,
       receiveDate: { $gte: dayStart, $lte: dayEnd },
       paymentStatus: { $ne: "Refunded" },
     })
@@ -163,7 +165,7 @@ const getSummary = async (req, res) => {
       .populate("receivedBy", "name")
       .lean();
 
-    const recentPayments = await Payment.find({ isVoided: false })
+    const recentPayments = await Payment.find({ isVoided: false, academicSession: session })
       .sort({ receiveDate: -1 })
       .limit(6)
       .populate("receivedBy", "name")
@@ -231,6 +233,7 @@ const getSummary = async (req, res) => {
         todayPaymentsCount: todayPayments.length,
         monthPaymentsCount: await Payment.countDocuments({
           isVoided: false,
+          academicSession: session,
           receiveDate: { $gte: monthStart, $lte: monthEnd },
           paymentStatus: { $ne: "Refunded" },
         }),

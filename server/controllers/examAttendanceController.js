@@ -85,7 +85,11 @@ const scanQR = async (req, res) => {
       });
     }
 
-    const student = await Student.findOne({ studentId, status: "Active" });
+    const student = await Student.findOne({
+      studentId,
+      status: "Active",
+      session: exam.academicSession || req.activeSession,
+    });
     if (!student) {
       return res.status(404).json({
         success: false,
@@ -192,7 +196,7 @@ const getRoster = async (req, res) => {
     const attendanceDays = exam.attendanceDays || 1;
 
     const [students, records] = await Promise.all([
-      Student.find({ status: "Active" })
+      Student.find({ status: "Active", session: exam.academicSession || req.activeSession })
         .select("studentId name className section photo fatherName fatherMobile")
         .sort({ className: 1, name: 1 }),
       ExamAttendance.find({ exam: examId })

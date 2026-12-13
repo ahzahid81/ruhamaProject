@@ -20,11 +20,11 @@ const markAttendance = async (req, res) => {
       return res.status(400).json({ success: false, message: "absentStudentIds must be an array." });
     }
 
-    const session = academicSession || "2026";
+    const session = academicSession || req.activeSession;
     const attendanceDate = new Date(date);
     attendanceDate.setHours(0, 0, 0, 0);
 
-    const filter = { className, status: { $ne: "Inactive" } };
+    const filter = { className, status: { $ne: "Inactive" }, session };
     if (section) filter.section = section;
 
     const students = await sortStudents(
@@ -94,7 +94,7 @@ const getAttendanceByClass = async (req, res) => {
     const attendanceDate = new Date(date);
     attendanceDate.setHours(0, 0, 0, 0);
 
-    const filter = { className, date: attendanceDate };
+    const filter = { className, date: attendanceDate, academicSession: req.activeSession };
     if (section) filter.section = section;
 
     const records = await Attendance.find(filter)
@@ -103,6 +103,7 @@ const getAttendanceByClass = async (req, res) => {
     const students = await sortStudents(
       await Student.find({
         className,
+        session: req.activeSession,
         ...(section ? { section } : {}),
         status: { $ne: "Inactive" },
       }).select("_id studentId name photo").lean()
@@ -151,7 +152,7 @@ const getAttendanceByStudent = async (req, res) => {
     const { academicSession, month, year } = req.query;
 
     const filter = { student: studentId };
-    if (academicSession) filter.academicSession = academicSession;
+    filter.academicSession = academicSession || req.activeSession;
     if (month && year) {
       const startDate = new Date(Number(year), Number(month) - 1, 1);
       const endDate = new Date(Number(year), Number(month), 0, 23, 59, 59);
@@ -198,13 +199,14 @@ const getMonthlyReport = async (req, res) => {
       date: { $gte: startDate, $lte: endDate },
     };
     if (section) filter.section = section;
-    if (academicSession) filter.academicSession = academicSession;
+    filter.academicSession = academicSession || req.activeSession;
 
     const records = await Attendance.find(filter);
 
     const students = await sortStudents(
       await Student.find({
         className,
+        session: req.activeSession,
         ...(section ? { section } : {}),
         status: { $ne: "Inactive" },
       }).select("_id studentId name").lean()
@@ -273,7 +275,7 @@ const getAttendanceStats = async (req, res) => {
     const { academicSession } = req.query;
 
     const filter = { student: studentId };
-    if (academicSession) filter.academicSession = academicSession;
+    filter.academicSession = academicSession || req.activeSession;
 
     const records = await Attendance.find(filter).sort({ date: 1 });
 
@@ -331,7 +333,7 @@ const listAllAttendance = async (req, res) => {
     if (className) filter.className = className;
     if (section) filter.section = section;
     if (status) filter.status = status;
-    if (academicSession) filter.academicSession = academicSession;
+    filter.academicSession = academicSession || req.activeSession;
 
     if (from || to) {
       filter.date = {};

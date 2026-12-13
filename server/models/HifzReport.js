@@ -21,6 +21,7 @@ const hifzReportSchema = new mongoose.Schema(
     className: { type: String, required: true },
     section: { type: String, default: "" },
     date: { type: Date, required: true },
+    academicSession: { type: String, default: "2026", index: true },
 
     lesson: { type: lessonSchema, default: () => ({}) },
     sevenLessons: { type: lessonSchema, default: () => ({}) },

@@ -160,7 +160,7 @@ const collectPayment = async (req, res) => {
     // DUPLICATE CHECK
     // ===============================
 
-    const duplicateErrors = await checkDuplicatePayment(student, items, academicSession || studentInfo.session);
+    const duplicateErrors = await checkDuplicatePayment(student, items, academicSession || req.activeSession);
     if (duplicateErrors.length > 0) {
       await session.abortTransaction();
       session.endSession();
@@ -206,7 +206,7 @@ const collectPayment = async (req, res) => {
           className: studentInfo.className,
           receiptNo,
           manualReceiptNo: manualReceiptNo?.toString().trim() || "",
-          academicSession: academicSession || studentInfo.session,
+          academicSession: academicSession || req.activeSession,
           totalAmount,
           totalDiscount: totalDiscount || 0,
           totalFine: totalFine || 0,
@@ -314,7 +314,7 @@ const collectPayment = async (req, res) => {
         await createLedgerEntry({
           student: studentInfo._id,
           studentId: studentInfo.studentId,
-          academicSession: academicSession || studentInfo.session,
+          academicSession: academicSession || req.activeSession,
           payment: paymentHeader._id,
           paymentItem: pi._id || null,
           transactionType: "Charge",
@@ -409,6 +409,7 @@ const getStudentPaymentHistory = async (req, res) => {
 
     const payments = await Payment.find({
       studentId,
+      academicSession: req.activeSession,
       isVoided: false,
     })
       .sort({ receiveDate: -1 });
@@ -504,6 +505,7 @@ const getAllPayments = async (req, res) => {
        them when the caller explicitly filters by status, otherwise the
        "Cancelled" filter on Payment History could never match anything. */
     const filter = {};
+    filter.academicSession = req.activeSession;
     if (!status) filter.isVoided = false;
 
     if (className) filter.className = className;
@@ -1003,7 +1005,11 @@ const checkAdmitCardEligibility = async (req, res) => {
       });
     }
 
-    const student = await Student.findOne({ studentId, status: "Active" });
+    const student = await Student.findOne({
+      studentId,
+      status: "Active",
+      session: exam.academicSession || req.activeSession,
+    });
     if (!student) {
       return res.status(404).json({ success: false, eligible: false, message: "Student not found." });
     }
@@ -1064,7 +1070,10 @@ const getEligibleStudentsForAdmitCards = async (req, res) => {
       return res.status(404).json({ success: false, message: "Exam not found." });
     }
 
-    const students = await Student.find({ status: "Active" })
+    const students = await Student.find({
+      status: "Active",
+      session: exam.academicSession || req.activeSession,
+    })
       .select("studentId name className section roll photo fatherName fatherMobile session")
       .sort({ className: 1, roll: 1, name: 1 });
 
@@ -1197,7 +1206,7 @@ const getStudentDueItems = async (req, res) => {
       return res.status(404).json({ success: false, message: "Student not found." });
     }
 
-    const session = academicSession || student.session || "2026";
+    const session = academicSession || req.activeSession;
     const currentYear = new Date().getFullYear();
 
     // Derive the session year (e.g., "2025" -> 2025, "2025-2026" -> 2025)
@@ -1531,15 +1540,24 @@ const getStudentDueItems = async (req, res) => {
 // Counts what a delete-all would remove. Read only.
 const previewDeleteAllPayments = async (req, res) => {
   try {
+    const activeSession = req.activeSession;
+    const sessionPaymentIds = (
+      await Payment.find({ academicSession: activeSession }).select("_id").lean()
+    ).map((p) => p._id);
+    const sessionItemIds = (
+      await PaymentItem.find({ payment: { $in: sessionPaymentIds } }).select("_id").lean()
+    ).map((i) => i._id);
+
     const [payments, items, allocations, ledgerRows, students] = await Promise.all([
-      Payment.countDocuments({}),
-      PaymentItem.countDocuments({}),
-      PaymentAllocation.countDocuments({}),
-      StudentLedger.countDocuments({ payment: { $ne: null } }),
-      Payment.distinct("student"),
+      Payment.countDocuments({ academicSession: activeSession }),
+      PaymentItem.countDocuments({ payment: { $in: sessionPaymentIds } }),
+      PaymentAllocation.countDocuments({ paymentItem: { $in: sessionItemIds } }),
+      StudentLedger.countDocuments({ payment: { $ne: null }, academicSession: activeSession }),
+      Payment.distinct("student", { academicSession: activeSession }),
     ]);
 
     const totals = await Payment.aggregate([
+      { $match: { academicSession: activeSession } },
       {
         $group: {
           _id: null,
@@ -1554,10 +1572,14 @@ const previewDeleteAllPayments = async (req, res) => {
 
     // Non-payment ledger rows are preserved, so say so rather than implying
     // every ledger entry disappears.
-    const preservedLedger = await StudentLedger.countDocuments({ payment: null });
+    const preservedLedger = await StudentLedger.countDocuments({
+      payment: null,
+      academicSession: activeSession,
+    });
 
     return res.status(200).json({
       success: true,
+      session: activeSession,
       counts: {
         payments,
         items,
@@ -1582,12 +1604,13 @@ const previewDeleteAllPayments = async (req, res) => {
 // Performs the delete. Admin only, and gated on the preview token.
 const deleteAllPayments = async (req, res) => {
   try {
+    const activeSession = req.activeSession;
     const confirm = String(req.body?.confirm ?? "").trim();
 
     // Validate before opening a transaction. A read does not need to be part
     // of the write transaction, and keeping it outside means the gate still
     // works on a standalone mongod, where transactions are unavailable.
-    const paymentCount = await Payment.countDocuments({});
+    const paymentCount = await Payment.countDocuments({ academicSession: activeSession });
 
     if (paymentCount === 0) {
       return res.status(400).json({ success: false, message: "There are no payments to delete." });
@@ -1607,7 +1630,12 @@ const deleteAllPayments = async (req, res) => {
     session.startTransaction();
 
     try {
-      const itemIds = (await PaymentItem.find({}).select("_id").session(session)).map((i) => i._id);
+      const sessionPaymentIds = (
+        await Payment.find({ academicSession: activeSession }).select("_id").session(session)
+      ).map((p) => p._id);
+      const itemIds = (
+        await PaymentItem.find({ payment: { $in: sessionPaymentIds } }).select("_id").session(session)
+      ).map((i) => i._id);
 
       // Children first, so a failure can never leave a PaymentItem or ledger
       // row pointing at a receipt that is already gone.
@@ -1616,11 +1644,17 @@ const deleteAllPayments = async (req, res) => {
         { session }
       );
       const deletedLedger = await StudentLedger.deleteMany(
-        { payment: { $ne: null } },
+        { payment: { $ne: null }, academicSession: activeSession },
         { session }
       );
-      const deletedItems = await PaymentItem.deleteMany({}, { session });
-      const deletedPayments = await Payment.deleteMany({}, { session });
+      const deletedItems = await PaymentItem.deleteMany(
+        { payment: { $in: sessionPaymentIds } },
+        { session }
+      );
+      const deletedPayments = await Payment.deleteMany(
+        { _id: { $in: sessionPaymentIds } },
+        { session }
+      );
 
       await session.commitTransaction();
 

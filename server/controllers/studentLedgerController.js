@@ -18,7 +18,7 @@ const getStudentLedger = async (req, res) => {
     }
 
     const filter = { student: studentId };
-    if (academicSession) filter.academicSession = academicSession;
+    filter.academicSession = academicSession || req.activeSession;
 
     const skip = (parseInt(page) - 1) * parseInt(limit);
 
@@ -71,7 +71,7 @@ const getStudentDueSummary = async (req, res) => {
       return res.status(404).json({ success: false, message: "Student not found." });
     }
 
-    const session = academicSession || student.session || "2026";
+    const session = academicSession || req.activeSession;
 
     // Get all unpaid/partial payment items for this student in this session
     const dueItems = await PaymentItem.find({

@@ -15,7 +15,7 @@ const { sortStudents } = require("../utils/sort");
 router.get("/students", async (req, res) => {
   try {
     const students = await sortStudents(
-      await Student.find({ status: "Active" })
+      await Student.find({ status: "Active", session: req.activeSession })
         .select("name studentId admissionNo className section photo")
         .lean()
     );
@@ -32,7 +32,7 @@ router.get("/students", async (req, res) => {
 router.get("/counts", async (req, res) => {
   try {
     const [students, teachers, settings] = await Promise.all([
-      Student.countDocuments({ status: "Active" }),
+      Student.countDocuments({ status: "Active", session: req.activeSession }),
       Teacher.countDocuments(),
       Settings.getSettings(),
     ]);

@@ -34,6 +34,7 @@ const saveHifzReport = async (req, res) => {
     reportDate.setHours(0, 0, 0, 0);
 
     const ts = req.user?.name || req.user?.email || "";
+    const academicSession = req.body.academicSession || req.activeSession;
 
     const data = {
       student: student._id,
@@ -42,6 +43,7 @@ const saveHifzReport = async (req, res) => {
       className: student.className,
       section: student.section || "",
       date: reportDate,
+      academicSession,
       lesson: normalizeLesson(lesson),
       sevenLessons: normalizeLesson(sevenLessons),
       memorizationReview: normalizeLesson(memorizationReview),
@@ -89,7 +91,11 @@ const getHifzReport = async (req, res) => {
     const reportDate = new Date(date);
     reportDate.setHours(0, 0, 0, 0);
 
-    const report = await HifzReport.findOne({ student: studentId, date: reportDate }).lean();
+    const report = await HifzReport.findOne({
+      student: studentId,
+      date: reportDate,
+      academicSession: req.activeSession,
+    }).lean();
 
     return res.status(200).json({ success: true, report: report || null });
   } catch (error) {
@@ -106,7 +112,7 @@ const getHifzStudentHistory = async (req, res) => {
     const { studentId } = req.params;
     const { from, to, limit = 60 } = req.query;
 
-    const filter = { student: studentId };
+    const filter = { student: studentId, academicSession: req.activeSession };
 
     if (from || to) {
       filter.date = {};
@@ -148,12 +154,16 @@ const getHifzClassList = async (req, res) => {
     const reportDate = new Date(date);
     reportDate.setHours(0, 0, 0, 0);
 
-    const studentFilter = { className, status: { $ne: "Inactive" } };
+    const studentFilter = { className, status: { $ne: "Inactive" }, session: req.activeSession };
     if (section) studentFilter.section = section;
 
     const students = await Student.find(studentFilter).select("_id studentId name photo section").lean();
 
-    const reports = await HifzReport.find({ className, date: reportDate })
+    const reports = await HifzReport.find({
+      className,
+      date: reportDate,
+      academicSession: req.activeSession,
+    })
       .populate("teacherId", "name")
       .lean();
 
@@ -213,7 +223,12 @@ const getHifzProgress = async (req, res) => {
       return res.status(400).json({ success: false, message: "className is required." });
     }
 
-    const studentFilter = { className, status: { $ne: "Inactive" }, studentType: "Hifzul Quran" };
+    const studentFilter = {
+      className,
+      status: { $ne: "Inactive" },
+      studentType: "Hifzul Quran",
+      session: req.activeSession,
+    };
     if (section) studentFilter.section = section;
 
     const students = await Student.find(studentFilter)
@@ -222,7 +237,10 @@ const getHifzProgress = async (req, res) => {
 
     const studentIds = students.map((s) => s._id);
 
-    const reportFilter = { student: { $in: studentIds } };
+    const reportFilter = {
+      student: { $in: studentIds },
+      academicSession: req.activeSession,
+    };
 
     // Optional month scope for "progress this month"
     if (month && year) {
@@ -296,7 +314,7 @@ const getAllHifzReports = async (req, res) => {
       limit = 50,
     } = req.query;
 
-    const filter = {};
+    const filter = { academicSession: req.activeSession };
     if (className) filter.className = className;
     if (section) filter.section = section;
 

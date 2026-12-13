@@ -8,9 +8,13 @@ const createExam = async (req, res) => {
 
     try {
 
+        const academicSession = req.body.academicSession || req.activeSession;
+
         const exists = await ExamSetting.findOne({
 
             examCode: req.body.examCode,
+
+            academicSession,
 
         });
 
@@ -26,7 +30,7 @@ const createExam = async (req, res) => {
 
         }
 
-        const exam = await ExamSetting.create(req.body);
+        const exam = await ExamSetting.create({ ...req.body, academicSession });
 
         return res.status(201).json({
 
@@ -64,7 +68,7 @@ const getExams = async (req, res) => {
 
     try {
 
-        const exams = await ExamSetting.find()
+        const exams = await ExamSetting.find({ academicSession: req.activeSession })
 
             .populate(
 

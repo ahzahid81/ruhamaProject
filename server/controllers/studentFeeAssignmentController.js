@@ -11,7 +11,7 @@ const getStudentFeeAssignments = async (req, res) => {
     const { student, academicSession } = req.query;
     const filter = {};
     if (student) filter.student = student;
-    if (academicSession) filter.academicSession = academicSession;
+    filter.academicSession = academicSession || req.activeSession;
 
     const assignments = await StudentFeeAssignment.find(filter)
       .populate("feeCategory", "name code category isRequired defaultAmount")
@@ -44,7 +44,7 @@ const upsertStudentFeeAssignment = async (req, res) => {
       return res.status(404).json({ success: false, message: "Student not found." });
     }
 
-    const session = academicSession || student.session || "2026";
+    const session = academicSession || req.activeSession;
 
     const cat = await FeeCategory.findById(feeCategory);
     if (!cat) {

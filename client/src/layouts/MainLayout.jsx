@@ -1,6 +1,9 @@
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { useState, useRef, useEffect } from "react";
 import logo from "../assets/logo.png";
+import { useSettings } from "../services/resources";
+import useActiveSession from "../hooks/useActiveSession";
+import { getActiveSession, setActiveSession } from "../services/session";
 import {
   LayoutDashboard,
   FileText,
@@ -105,6 +108,22 @@ const MainLayout = () => {
 
   const teacher = JSON.parse(localStorage.getItem("teacher"));
 
+  const settingsQuery = useSettings();
+  const activeSession = useActiveSession();
+  const sessions = settingsQuery.data?.academicSessions || [];
+  const selectedSession =
+    activeSession || settingsQuery.data?.currentSession || "";
+
+  useEffect(() => {
+    if (!getActiveSession() && settingsQuery.data?.currentSession) {
+      setActiveSession(settingsQuery.data.currentSession, { invalidate: false });
+    }
+  }, [settingsQuery.data?.currentSession]);
+
+  const handleSessionChange = (event) => {
+    setActiveSession(event.target.value);
+  };
+
   const handleLogout = () => {
     localStorage.clear();
     window.location.href = "/";
@@ -160,6 +179,34 @@ const MainLayout = () => {
         <div>
           <h1 className="text-xl font-bold text-gray-900 leading-tight">Ruhama</h1>
           <p className="text-xs text-gray-400 font-medium">School Management</p>
+        </div>
+      </div>
+
+      {/* Session selector */}
+      <div className="px-4 pt-4">
+        <label
+          htmlFor="active-session"
+          className="block text-[10px] font-semibold uppercase tracking-widest text-gray-400 mb-1.5"
+        >
+          Academic Session
+        </label>
+        <div className="relative">
+          <select
+            id="active-session"
+            value={selectedSession}
+            onChange={handleSessionChange}
+            className="w-full appearance-none rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 pr-8 text-sm font-semibold text-gray-800 outline-none transition-colors focus:border-indigo-300 focus:bg-white"
+          >
+            {selectedSession && !sessions.includes(selectedSession) && (
+              <option value={selectedSession}>{selectedSession}</option>
+            )}
+            {sessions.map((session) => (
+              <option key={session} value={session}>
+                {session}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
         </div>
       </div>
 

@@ -31,6 +31,29 @@ const connectDB = async () => {
       console.log("ExamAttendance migration:", error.message);
     }
 
+    // ---- HifzReport session migration ----
+    // Hifz reports now carry an academicSession so each session is independent.
+    // Backfill legacy rows with the current session so they stay visible.
+    try {
+      let session = "2026";
+      try {
+        const settings = await mongoose
+          .model("Settings")
+          .findOne()
+          .lean();
+        if (settings?.currentSession) session = settings.currentSession;
+      } catch {
+        /* fall back to default */
+      }
+      await mongoose.model("HifzReport").updateMany(
+        { academicSession: { $exists: false } },
+        { $set: { academicSession: session } }
+      );
+      await mongoose.model("HifzReport").syncIndexes();
+    } catch (error) {
+      console.log("HifzReport migration:", error.message);
+    }
+
   } catch (error) {
 
     console.log(error.message);

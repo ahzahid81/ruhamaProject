@@ -13,7 +13,7 @@ const getClassFeeSettings = async (req, res) => {
     const { className, academicSession, feeCategory, isActive } = req.query;
     const filter = {};
     if (className) filter.className = className;
-    if (academicSession) filter.academicSession = academicSession;
+    filter.academicSession = academicSession || req.activeSession;
     if (feeCategory) filter.feeCategory = feeCategory;
     if (isActive !== undefined) filter.isActive = isActive === "true";
 
@@ -59,7 +59,7 @@ const createClassFeeSetting = async (req, res) => {
 
     const existing = await ClassFeeSetting.findOne({
       className,
-      academicSession: academicSession || "2026",
+      academicSession: academicSession || req.activeSession,
       feeCategory,
     });
 
@@ -72,7 +72,7 @@ const createClassFeeSetting = async (req, res) => {
 
     const setting = await ClassFeeSetting.create({
       className,
-      academicSession: academicSession || "2026",
+      academicSession: academicSession || req.activeSession,
       feeCategory,
       amount,
       frequency: frequency || cat.frequency,
@@ -144,7 +144,7 @@ const getStudentFeeBreakdown = async (req, res) => {
       return res.status(404).json({ success: false, message: "Student not found." });
     }
 
-    const session = academicSession || student.session || "2026";
+    const session = academicSession || req.activeSession;
 
     // Get all active fee categories
     const categories = await FeeCategory.find({ isActive: true }).sort({ sortOrder: 1 });
@@ -249,7 +249,7 @@ const getStudentOverrides = async (req, res) => {
     const { studentId, academicSession, feeCategory } = req.query;
     const filter = {};
     if (studentId) filter.student = studentId;
-    if (academicSession) filter.academicSession = academicSession;
+    filter.academicSession = academicSession || req.activeSession;
     if (feeCategory) filter.feeCategory = feeCategory;
 
     const overrides = await StudentFeeOverride.find(filter)
@@ -280,7 +280,7 @@ const createStudentFeeOverride = async (req, res) => {
 
     const existing = await StudentFeeOverride.findOne({
       student: studentId,
-      academicSession: academicSession || student.session || "2026",
+      academicSession: academicSession || req.activeSession,
       feeCategory,
     });
 
@@ -297,7 +297,7 @@ const createStudentFeeOverride = async (req, res) => {
     const override = await StudentFeeOverride.create({
       student: studentId,
       studentId: student.studentId,
-      academicSession: academicSession || student.session || "2026",
+      academicSession: academicSession || req.activeSession,
       feeCategory,
       amount,
       frequency: frequency || "Monthly",

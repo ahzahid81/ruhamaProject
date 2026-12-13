@@ -139,7 +139,11 @@ const getStudentsForMarks = async (req, res) => {
     const subjects = await ExamSubject.find({ exam: examId, className }).sort({ order: 1, subjectName: 1 });
 
     const students = await sortStudents(
-      await Student.find({ className, status: { $ne: "Inactive" } }).lean()
+      await Student.find({
+        className,
+        status: { $ne: "Inactive" },
+        session: exam.academicSession || req.activeSession,
+      }).lean()
     );
 
     const results = await ExamResult.find({ exam: examId, className });

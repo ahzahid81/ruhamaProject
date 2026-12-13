@@ -85,13 +85,12 @@ function resolveAccounts(settings, payments, expenses, transfers) {
 // PERIOD HELPERS
 // ============================================
 
-async function getCurrentPeriod() {
-  let period = await StatementPeriod.findOne().sort({ periodStart: -1 });
+async function getCurrentPeriod(session) {
+  let period = await StatementPeriod.findOne({ academicSession: session }).sort({ periodStart: -1 });
   if (!period) {
-    const settings = await Settings.getSettings();
     period = await StatementPeriod.create({
       periodStart: new Date(0),
-      academicSession: settings.currentSession,
+      academicSession: session,
       openingBalances: {},
       closingBalances: {},
       note: "Initial period",
@@ -102,12 +101,13 @@ async function getCurrentPeriod() {
 
 async function computeAccounts(period) {
   const since = new Date(period.periodStart);
+  const session = period.academicSession;
   const n = (v) => Number(v || 0);
 
   const [payments, transfers, expenses, settings] = await Promise.all([
-    Payment.find({ receiveDate: { $gte: since }, paymentStatus: "Completed", isVoided: { $ne: true } }),
-    FundTransfer.find({ date: { $gte: since } }),
-    Expense.find({ date: { $gte: since } }),
+    Payment.find({ academicSession: session, receiveDate: { $gte: since }, paymentStatus: "Completed", isVoided: { $ne: true } }),
+    FundTransfer.find({ academicSession: session, date: { $gte: since } }),
+    Expense.find({ academicSession: session, date: { $gte: since } }),
     Settings.getSettings(),
   ]);
 
@@ -174,7 +174,8 @@ async function computeAccounts(period) {
 // client always renders freshly recalculated numbers.
 async function buildPayload(period) {
   const { accounts, totals } = await computeAccounts(period);
-const recentPayments = await Payment.find({ isVoided: { $ne: true } })
+  const session = period.academicSession;
+const recentPayments = await Payment.find({ isVoided: { $ne: true }, academicSession: session })
       .sort({ receiveDate: -1, createdAt: -1 })
       .limit(50)
       .select("studentId studentName className receiptNo paymentMethod paidAmount receiveDate transactionId remarks")
@@ -192,9 +193,9 @@ const recentPayments = await Payment.find({ isVoided: { $ne: true } })
     });
 
     const [recentExpenses, recentTransfers, history, settings] = await Promise.all([
-      Expense.find().sort({ date: -1, createdAt: -1 }).limit(50).populate("createdBy", "name"),
-      FundTransfer.find().sort({ date: -1, createdAt: -1 }).limit(50),
-      StatementPeriod.find().sort({ periodStart: -1 }).limit(20),
+      Expense.find({ academicSession: session }).sort({ date: -1, createdAt: -1 }).limit(50).populate("createdBy", "name"),
+      FundTransfer.find({ academicSession: session }).sort({ date: -1, createdAt: -1 }).limit(50),
+      StatementPeriod.find({ academicSession: session }).sort({ periodStart: -1 }).limit(20),
       Settings.getSettings(),
     ]);
 
@@ -230,7 +231,7 @@ const recentPayments = await Payment.find({ isVoided: { $ne: true } })
 
 const getStatement = async (req, res) => {
   try {
-    const period = await getCurrentPeriod();
+    const period = await getCurrentPeriod(req.activeSession);
     return res.json({ success: true, ...(await buildPayload(period)) });
   } catch (error) {
     console.log(error);
@@ -244,8 +245,8 @@ const getStatement = async (req, res) => {
 
 // Builds the ordered transaction rows for a date range — the same report
 // structure used by the CSV download and the printable print view.
-async function buildExportData(fromRaw, toRaw) {
-  const currentPeriod = await getCurrentPeriod();
+async function buildExportData(fromRaw, toRaw, session) {
+  const currentPeriod = await getCurrentPeriod(session);
   const now = new Date();
 
   const from = fromRaw ? new Date(fromRaw) : null;
@@ -253,7 +254,7 @@ async function buildExportData(fromRaw, toRaw) {
 
   // The audit period that was active on the requested "from" date.
   const activePeriod = from
-    ? (await StatementPeriod.findOne({ periodStart: { $lte: from } }).sort({ periodStart: -1 })) || currentPeriod
+    ? (await StatementPeriod.findOne({ academicSession: session, periodStart: { $lte: from } }).sort({ periodStart: -1 })) || currentPeriod
     : currentPeriod;
   const pStart = new Date(activePeriod.periodStart);
   const fromDate = from && from > pStart ? from : pStart;
@@ -261,9 +262,9 @@ async function buildExportData(fromRaw, toRaw) {
 
   // Flows before the range (basis for the opening balance).
   const [payPre, exPre, trPre, settings] = await Promise.all([
-    Payment.find({ receiveDate: { $gte: pStart, $lt: fromDate }, paymentStatus: "Completed", isVoided: { $ne: true } }),
-    Expense.find({ date: { $gte: pStart, $lt: fromDate } }),
-    FundTransfer.find({ date: { $gte: pStart, $lt: fromDate } }),
+    Payment.find({ academicSession: session, receiveDate: { $gte: pStart, $lt: fromDate }, paymentStatus: "Completed", isVoided: { $ne: true } }),
+    Expense.find({ academicSession: session, date: { $gte: pStart, $lt: fromDate } }),
+    FundTransfer.find({ academicSession: session, date: { $gte: pStart, $lt: fromDate } }),
     Settings.getSettings(),
   ]);
 
@@ -291,9 +292,9 @@ async function buildExportData(fromRaw, toRaw) {
 
   // Flows inside the requested range.
   const [payRange, exRange, trRange] = await Promise.all([
-    Payment.find({ receiveDate: { $gte: fromDate, $lte: toDate }, paymentStatus: "Completed", isVoided: { $ne: true } }).sort({ receiveDate: 1 }),
-    Expense.find({ date: { $gte: fromDate, $lte: toDate } }).sort({ date: 1 }),
-    FundTransfer.find({ date: { $gte: fromDate, $lte: toDate } }).sort({ date: 1 }),
+    Payment.find({ academicSession: session, receiveDate: { $gte: fromDate, $lte: toDate }, paymentStatus: "Completed", isVoided: { $ne: true } }).sort({ receiveDate: 1 }),
+    Expense.find({ academicSession: session, date: { $gte: fromDate, $lte: toDate } }).sort({ date: 1 }),
+    FundTransfer.find({ academicSession: session, date: { $gte: fromDate, $lte: toDate } }).sort({ date: 1 }),
   ]);
   const rangeItems = await PaymentItem.find({ payment: { $in: payRange.map((p) => p._id) } }).lean();
   const itemsByPay = {};
@@ -414,7 +415,7 @@ async function buildExportData(fromRaw, toRaw) {
 
 const exportStatement = async (req, res) => {
   try {
-    const { rows, fromDate, toDate } = await buildExportData(req.query.from, req.query.to);
+    const { rows, fromDate, toDate } = await buildExportData(req.query.from, req.query.to, req.activeSession);
 
     const safe = (v) => {
       const s = String(v ?? "");
@@ -441,7 +442,7 @@ const exportStatement = async (req, res) => {
 // that exactly matches the CSV.
 const exportStatementJson = async (req, res) => {
   try {
-    const data = await buildExportData(req.query.from, req.query.to);
+    const data = await buildExportData(req.query.from, req.query.to, req.activeSession);
     return res.json({
       success: true,
       rows: data.rows,
@@ -475,14 +476,13 @@ const addExpense = async (req, res) => {
       return res.status(400).json({ success: false, message: "Expense amount must be greater than 0." });
     }
 
-    const settings = await Settings.getSettings();
     const doc = await Expense.create({
       account: String(account).trim(),
       category: String(category || "").trim(),
       description: String(description || "").trim(),
       amount: amt,
       date: parseTxDate(date),
-      academicSession: settings.currentSession,
+      academicSession: req.activeSession,
       createdBy: req.user?._id || null,
       // Every expense always gets a numbered supporting voucher.
       hasVoucher: true,
@@ -490,7 +490,7 @@ const addExpense = async (req, res) => {
       supportingVoucher: String(supportingVoucher || "").trim(),
     });
 
-    const payload = await buildPayload(await getCurrentPeriod());
+    const payload = await buildPayload(await getCurrentPeriod(req.activeSession));
     return res.status(201).json({
       success: true,
       message: "Expense recorded with supporting voucher.",
@@ -516,7 +516,7 @@ const updateExpense = async (req, res) => {
     if (supportingVoucher !== undefined) expense.supportingVoucher = String(supportingVoucher || "").trim();
     await expense.save();
 
-    const payload = await buildPayload(await getCurrentPeriod());
+    const payload = await buildPayload(await getCurrentPeriod(req.activeSession));
     return res.json({
       success: true,
       message: `Voucher ${expense.voucherNo} attached.`,
@@ -532,7 +532,7 @@ const deleteExpense = async (req, res) => {
   try {
     const { id } = req.params;
     await Expense.findByIdAndDelete(id);
-    const payload = await buildPayload(await getCurrentPeriod());
+    const payload = await buildPayload(await getCurrentPeriod(req.activeSession));
     return res.json({ success: true, message: "Expense deleted.", ...payload });
   } catch (error) {
     console.log(error);
@@ -564,7 +564,6 @@ const addFundTransfer = async (req, res) => {
     }
     const chgAcct = String(chargeAccount || fromAccount).trim() || fromAccount;
 
-    const settings = await Settings.getSettings();
     await FundTransfer.create({
       fromAccount: String(fromAccount).trim(),
       toAccount: String(toAccount).trim(),
@@ -573,11 +572,11 @@ const addFundTransfer = async (req, res) => {
       chargeAccount: chgAcct,
       note: String(note || "").trim(),
       date: parseTxDate(date),
-      academicSession: settings.currentSession,
+      academicSession: req.activeSession,
       createdBy: req.user?._id || null,
     });
 
-    const payload = await buildPayload(await getCurrentPeriod());
+    const payload = await buildPayload(await getCurrentPeriod(req.activeSession));
     return res.status(201).json({ success: true, message: "Fund moved.", ...payload });
   } catch (error) {
     console.log(error);
@@ -589,7 +588,7 @@ const deleteFundTransfer = async (req, res) => {
   try {
     const { id } = req.params;
     await FundTransfer.findByIdAndDelete(id);
-    const payload = await buildPayload(await getCurrentPeriod());
+    const payload = await buildPayload(await getCurrentPeriod(req.activeSession));
     return res.json({ success: true, message: "Transfer deleted.", ...payload });
   } catch (error) {
     console.log(error);
@@ -605,9 +604,8 @@ const resetAccount = async (req, res) => {
   try {
     const { openingBalances, note } = req.body;
     const values = openingBalances || {};
-    const settings = await Settings.getSettings();
 
-    const currentPeriod = await getCurrentPeriod();
+    const currentPeriod = await getCurrentPeriod(req.activeSession);
     const { accounts } = await computeAccounts(currentPeriod);
 
     // Opening balance is required for every configured payment method.
@@ -629,14 +627,14 @@ const resetAccount = async (req, res) => {
 
     await StatementPeriod.create({
       periodStart: new Date(),
-      academicSession: settings.currentSession,
+      academicSession: req.activeSession,
       openingBalances: Object.fromEntries(accNames.map((name) => [name, Number(values[name])])),
       closingBalances: closing,
       note: String(note || "").trim(),
       resetBy: req.user?._id || null,
     });
 
-    const payload = await buildPayload(await getCurrentPeriod());
+    const payload = await buildPayload(await getCurrentPeriod(req.activeSession));
     return res.status(201).json({
       success: true,
       message: "Audit closed and account reset. Counting restarted.",

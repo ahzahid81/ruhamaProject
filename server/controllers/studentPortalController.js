@@ -18,7 +18,7 @@ const { normalizeHifz } = require("./examResultController");
 const getDashboard = async (req, res) => {
   try {
     const student = req.student;
-    const session = student.session || "2026";
+    const session = student.session || String(new Date().getFullYear());
 
     const currentMonth = new Date().getMonth() + 1;
     const currentYear = new Date().getFullYear();
@@ -152,7 +152,7 @@ const getResults = async (req, res) => {
 const getPaymentInfo = async (req, res) => {
   try {
     const student = req.student;
-    const session = student.session || "2026";
+    const session = student.session || String(new Date().getFullYear());
 
     const [payments, ledger, categories, classSettings, overrides, assignments] = await Promise.all([
       Payment.find({ student: student._id, isVoided: false }).sort({ createdAt: -1 }),

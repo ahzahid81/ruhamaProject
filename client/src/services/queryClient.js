@@ -40,10 +40,16 @@ const publish = (entry) => {
 const run = (key, fetcher, { force = false, staleTime = DEFAULT_STALE_TIME } = {}) => {
   const entry = getEntry(key);
   if (typeof fetcher === "function") entry.fetcher = fetcher;
-  if (entry.promise) return entry.promise;
+  if (entry.promise && !force) return entry.promise;
 
   const fresh = entry.status === "success" && Date.now() - entry.updatedAt < staleTime;
   if (fresh && !force) return Promise.resolve(entry);
+
+  // Each fetch gets a generation. A forced refetch (e.g. when the active
+  // academic session changes) supersedes any in-flight request so an older
+  // response can never overwrite the newer one.
+  const generation = (entry.generation || 0) + 1;
+  entry.generation = generation;
 
   entry.status = "loading";
   entry.error = null;
@@ -52,6 +58,7 @@ const run = (key, fetcher, { force = false, staleTime = DEFAULT_STALE_TIME } = {
   const promise = Promise.resolve()
     .then(() => (typeof entry.fetcher === "function" ? entry.fetcher() : undefined))
     .then((data) => {
+      if (entry.generation !== generation) return entry;
       entry.status = "success";
       entry.data = data;
       entry.error = null;
@@ -61,6 +68,7 @@ const run = (key, fetcher, { force = false, staleTime = DEFAULT_STALE_TIME } = {
       return entry;
     })
     .catch((error) => {
+      if (entry.generation !== generation) return entry;
       entry.status = "error";
       entry.error = error;
       entry.promise = null;

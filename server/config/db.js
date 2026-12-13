@@ -35,7 +35,7 @@ const connectDB = async () => {
     // Hifz reports now carry an academicSession so each session is independent.
     // Backfill legacy rows with the current session so they stay visible.
     try {
-      let session = "2026";
+      let session = String(new Date().getFullYear());
       try {
         const settings = await mongoose
           .model("Settings")

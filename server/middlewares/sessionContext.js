@@ -1,5 +1,7 @@
 const Settings = require("../models/Settings");
 
+const currentYear = () => String(new Date().getFullYear());
+
 let cachedDefault = null;
 let cachedAt = 0;
 const CACHE_MS = 15_000;
@@ -9,10 +11,11 @@ async function readDefaultSession() {
   if (cachedDefault && now - cachedAt < CACHE_MS) return cachedDefault;
   try {
     const settings = await Settings.getSettings();
-    cachedDefault = String(settings?.currentSession || "2026").trim() || "2026";
+    cachedDefault =
+      String(settings?.currentSession || currentYear()).trim() || currentYear();
     cachedAt = now;
   } catch {
-    cachedDefault = cachedDefault || "2026";
+    cachedDefault = cachedDefault || currentYear();
   }
   return cachedDefault;
 }
@@ -30,9 +33,9 @@ async function sessionContext(req, res, next) {
     const body = req.body && (req.body.academicSession || req.body.session);
     let active = header || query || body;
     if (!active) active = await readDefaultSession();
-    req.activeSession = String(active).trim() || "2026";
+    req.activeSession = String(active).trim() || currentYear();
   } catch {
-    req.activeSession = "2026";
+    req.activeSession = currentYear();
   }
   next();
 }

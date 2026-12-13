@@ -17,7 +17,10 @@ const settingsSchema = new mongoose.Schema(
     examNames: [String],
     paymentMethods: [String],
     academicSessions: [String],
-    currentSession: { type: String, default: "2026" },
+    currentSession: {
+      type: String,
+      default: () => String(new Date().getFullYear()),
+    },
     paymentMethodAccounts: { type: Object, default: {} },
   },
   { timestamps: true }
@@ -56,8 +59,11 @@ const DEFAULT_SETTINGS = {
     "Online",
     "Other",
   ],
-  academicSessions: ["2025", "2026", "2027"],
-  currentSession: "2026",
+  academicSessions: (() => {
+    const y = new Date().getFullYear();
+    return [String(y - 1), String(y), String(y + 1)];
+  })(),
+  currentSession: String(new Date().getFullYear()),
   paymentMethodAccounts: {},
 };
 

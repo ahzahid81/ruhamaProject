@@ -56,7 +56,7 @@ const studentSchema = new mongoose.Schema(
 
     session: {
       type: String,
-      default: "2026",
+      default: () => String(new Date().getFullYear()),
     },
 
     studentType: {

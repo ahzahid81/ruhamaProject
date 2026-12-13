@@ -30,7 +30,7 @@ const attendanceSchema = new mongoose.Schema(
     },
     academicSession: {
       type: String,
-      default: "2026",
+      default: () => String(new Date().getFullYear()),
     },
     markedBy: {
       type: mongoose.Schema.Types.ObjectId,

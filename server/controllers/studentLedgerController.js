@@ -156,7 +156,7 @@ const createLedgerEntry = async ({ student, studentId, academicSession, payment,
   const entry = await StudentLedger.create([{
     student,
     studentId,
-    academicSession: academicSession || "2026",
+    academicSession: academicSession || String(new Date().getFullYear()),
     payment: payment || null,
     paymentItem: paymentItem || null,
     transactionType: transactionType || "Adjustment",

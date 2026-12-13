@@ -15,7 +15,7 @@ const studentFeeStructureSchema = new mongoose.Schema(
 
     academicSession:{
         type:String,
-        default:"2026",
+        default: () => String(new Date().getFullYear()),
     },
 
     remarks:{

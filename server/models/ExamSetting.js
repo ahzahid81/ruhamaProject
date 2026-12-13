@@ -73,7 +73,7 @@ const examSettingSchema = new mongoose.Schema(
     academicSession: {
       type: String,
       required: true,
-      default: "2026",
+      default: () => String(new Date().getFullYear()),
     },
 
     startDate: Date,

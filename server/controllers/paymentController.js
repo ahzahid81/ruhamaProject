@@ -786,7 +786,7 @@ const groupRowsByStudent = (rows) => {
 // Loads everything needed to evaluate admit-card eligibility for a whole cohort
 // in 4 queries total. Previously this ran 4 queries per student, sequentially
 // (119 students = 476 round-trips before the first card could be listed).
-const loadEligibilityContext = async (students, fallbackSession = "2026") => {
+const loadEligibilityContext = async (students, fallbackSession = String(new Date().getFullYear())) => {
   const ids = students.map((s) => s._id);
   const sessionsByStudent = new Map();
   const classNames = new Set();
@@ -869,7 +869,7 @@ const loadEligibilityContext = async (students, fallbackSession = "2026") => {
 };
 
 const evaluateAdmitCardEligibility = async (exam, student) => {
-  const ctx = await loadEligibilityContext([student], exam.academicSession || "2026");
+  const ctx = await loadEligibilityContext([student], exam.academicSession || String(new Date().getFullYear()));
   return buildEligibilityReasons(exam, student, {
     paidItems: ctx.paidItemsFor(student),
     classSettingMap: ctx.classSettingMapFor(student),
@@ -1079,7 +1079,7 @@ const getEligibleStudentsForAdmitCards = async (req, res) => {
 
     // One batched load for the whole cohort (4 queries) instead of 4 queries
     // per student, then evaluate everyone in memory.
-    const ctx = await loadEligibilityContext(students, exam.academicSession || "2026");
+    const ctx = await loadEligibilityContext(students, exam.academicSession || String(new Date().getFullYear()));
 
     const eligible = [];
     students.forEach((student) => {

@@ -270,13 +270,13 @@ const buildCombinedData = async (exam, className, options = {}) => {
         if (e) { found = true; subFull += fm; subObtained += ob; }
         const pct = fm ? (ob / fm) * 100 : 0;
         const ew = Number(weightByExam.get(examId)) || 0;
-        const counted = round1(pct * (ew / 100));
+        const counted = fm ? (ob / fm) * ew : 0; // accurate: contributes ew points max
         subCounted += counted;
-        parts.push({ examId, examName: examDoc.examName, weight: round1(ew), fullMarks: fm, obtainedMarks: ob, percentage: round1(pct), countedMarks: counted, status: e ? e.status : "Absent" });
+        parts.push({ examId, examName: examDoc.examName, weight: Math.round(ew), fullMarks: fm, obtainedMarks: ob, percentage: Math.round(pct), countedMarks: Math.round(counted), status: e ? e.status : "Absent" });
       });
 
-      const actualPercentage = subFull ? round1((subObtained / subFull) * 100) : 0;
-      const countedMarks = round1(subCounted);
+      const actualPercentage = subFull ? (subObtained / subFull) * 100 : 0;
+      const countedMarks = subCounted;
       if (found) { totalFull += subFull; totalObtained += subObtained; }
       weightedTotal += countedMarks;
       const finalGradeBase = hasWeights ? countedMarks : actualPercentage;
@@ -287,8 +287,8 @@ const buildCombinedData = async (exam, className, options = {}) => {
         fullMarks: subFull || g.fullMarks || 100,
         passMarks: Math.round((subFull || g.fullMarks || 100) * 0.33),
         obtainedMarks: subObtained,
-        actualPercentage,
-        weightedMarks: countedMarks,
+        actualPercentage: Math.round(actualPercentage),
+        weightedMarks: Math.round(countedMarks),
         parts,
         grade: found ? gradeInfo.grade : "Abs",
         gradePoint: found ? gradeInfo.gradePoint : 0,
@@ -296,11 +296,11 @@ const buildCombinedData = async (exam, className, options = {}) => {
       });
     });
 
-    const examPercentage = totalFull ? round1((totalObtained / totalFull) * 100) : 0;
-    const attendancePercentage = att.markedDays ? round1((att.presentDays / att.markedDays) * 100) : 0;
-    const attendanceCounted = round1(attendancePercentage * (attendanceWeight / 100));
+    const examPercentage = totalFull ? (totalObtained / totalFull) * 100 : 0;
+    const attendancePercentage = att.markedDays ? (att.presentDays / att.markedDays) * 100 : 0;
+    const attendanceCounted = (attendancePercentage * attendanceWeight) / 100;
     if (attendanceWeight > 0) weightedTotal += attendanceCounted;
-    const finalPercentage = hasWeights ? round1(weightedTotal) : examPercentage;
+    const finalPercentage = hasWeights ? weightedTotal : examPercentage;
 
     const attGrade = getGrade(attendancePercentage, 33, 100);
     if (attendanceWeight > 0) {
@@ -309,10 +309,10 @@ const buildCombinedData = async (exam, className, options = {}) => {
         subjectName: "Attendance",
         fullMarks: 100,
         passMarks: 33,
-        obtainedMarks: att.markedDays ? attendancePercentage : 0,
-        actualPercentage: attendancePercentage,
-        weightedMarks: attendanceCounted,
-        weight: attendanceWeight,
+        obtainedMarks: att.markedDays ? Math.round(attendancePercentage) : 0,
+        actualPercentage: Math.round(attendancePercentage),
+        weightedMarks: Math.round(attendanceCounted),
+        weight: Math.round(attendanceWeight),
         grade: att.markedDays ? attGrade.grade : "Abs",
         gradePoint: att.markedDays ? attGrade.gradePoint : 0,
         status: att.markedDays ? attGrade.status : "Absent",
@@ -338,16 +338,16 @@ const buildCombinedData = async (exam, className, options = {}) => {
       examColumns,
       isHifz: false,
       totalFullMarks: totalFull || 100,
-      totalObtained: hasWeights ? round1(finalPercentage) : totalObtained,
-      percentage: finalPercentage,
+      totalObtained: hasWeights ? Math.round(finalPercentage) : totalObtained,
+      percentage: Math.round(finalPercentage),
       gpa: isAbsent ? 0 : finalGrade.gradePoint,
       grade: isAbsent ? "Abs" : finalGrade.grade,
       division: division.division,
       status: isAbsent ? "Absent" : finalGrade.status,
-      examPercentage,
-      weightedPercentage: finalPercentage,
-      attendance: { markedDays: att.markedDays, presentDays: att.presentDays, percentage: attendancePercentage, weight: attendanceWeight },
-      weighting: { hasWeights, hasExplicitWeights: configured.length > 0, totalAssignedWeight, attendanceWeight },
+      examPercentage: Math.round(examPercentage),
+      weightedPercentage: Math.round(finalPercentage),
+      attendance: { markedDays: att.markedDays, presentDays: att.presentDays, percentage: Math.round(attendancePercentage), weight: Math.round(attendanceWeight) },
+      weighting: { hasWeights, hasExplicitWeights: configured.length > 0, totalAssignedWeight: Math.round(totalAssignedWeight), attendanceWeight: Math.round(attendanceWeight) },
     };
   });
 

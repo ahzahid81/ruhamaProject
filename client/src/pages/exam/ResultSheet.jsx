@@ -3,6 +3,8 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import api from "../../services/api";
 import { Printer, ArrowLeft, Loader2 } from "lucide-react";
 import logo from "../../assets/logo.png";
+import signatureController from "../../assets/signature-controller.png";
+import signaturePrincipal from "../../assets/signature-principal.png";
 import { getRemark } from "../../lib/remarks";
 
 const GRADING_SYSTEM = [
@@ -233,19 +235,19 @@ const ResultSheet = () => {
                             <td className="px-2 py-1 border border-slate-300 font-medium">{e.subjectName} <span className="text-slate-400 text-[10px]">Combined</span></td>
                             {(data.examColumns || []).map((c) => {
                               const p = (e.parts || []).find((x) => String(x.examId) === String(c._id));
-                              return <td key={c._id} className="px-1 py-1 border border-slate-300 text-center font-semibold">{p ? Number(p.countedMarks).toFixed(0) : "-"}</td>;
+                              return <td key={c._id} className="px-1 py-1 border border-slate-300 text-center font-semibold">{p ? Math.round(Number(p.countedMarks || 0)) : "-"}</td>;
                             })}
                             {si === 0 && showAtt && (
                               <td className="px-1 py-1 border border-slate-300 text-center align-top" rowSpan={subs.length * 2 + 1}>
                                 <div className="font-semibold">{r.attendance.presentDays}/{r.attendance.markedDays}</div>
-                                <div className="text-[9px] text-slate-500">{r.attendance.percentage}%</div>
-                                <div className="text-[9px] text-indigo-700 font-semibold">Counted {Number((r.attendance.percentage * r.attendance.weight) / 100).toFixed(2)}</div>
+                                <div className="text-[9px] text-slate-500">{Math.round(Number(r.attendance.percentage || 0))}%</div>
+                                <div className="text-[9px] text-indigo-700 font-semibold">Counted {Math.round((Number(r.attendance.percentage || 0) * Number(r.attendance.weight || 0)) / 100)}</div>
                               </td>
                             )}
                             {si === 0 && !showAtt && anyAttWeighted && (
                               <td className="px-1 py-1 border border-slate-300 text-center text-slate-400 align-top" rowSpan={subs.length * 2 + 1}>-</td>
                             )}
-                            <td className="px-2 py-1 border border-slate-300 text-center font-bold" rowSpan={2}>{Number(e.weightedMarks ?? 0).toFixed(0)}</td>
+                            <td className="px-2 py-1 border border-slate-300 text-center font-bold" rowSpan={2}>{Math.round(Number(e.weightedMarks ?? 0))}</td>
                             <td className="px-2 py-1 border border-slate-300 text-center font-bold" rowSpan={2}>{Number(e.gradePoint || 0).toFixed(2)}</td>
                             <td className="px-2 py-1 border border-slate-300 text-center font-bold" rowSpan={2}>{e.grade || "-"}</td>
                           </tr>
@@ -253,7 +255,7 @@ const ResultSheet = () => {
                             <td className="px-2 py-1 border border-slate-300 text-[10px] text-slate-500">{e.subjectName} Actual</td>
                             {(data.examColumns || []).map((c) => {
                               const p = (e.parts || []).find((x) => String(x.examId) === String(c._id));
-                              return <td key={c._id} className="px-1 py-1 border border-slate-300 text-center text-slate-500">{p ? p.obtainedMarks : "-"}</td>;
+                              return <td key={c._id} className="px-1 py-1 border border-slate-300 text-center text-slate-500">{p ? Math.round(Number(p.obtainedMarks || 0)) : "-"}</td>;
                             })}
                           </tr>
                         </React.Fragment>
@@ -262,7 +264,7 @@ const ResultSheet = () => {
                         <td className="px-2 py-1 border border-slate-300" colSpan={2}>Total</td>
                         {(data.examColumns || []).map((c) => <td key={c._id} className="px-1 py-1 border border-slate-300 text-center text-slate-400">{c.weight}%</td>)}
                         {!showAtt && anyAttWeighted && <td className="px-1 py-1 border border-slate-300 text-center text-slate-400"></td>}
-                        <td className="px-2 py-1 border border-slate-300 text-center font-bold">{r ? Number(r.percentage || 0).toFixed(2) : "-"}</td>
+                        <td className="px-2 py-1 border border-slate-300 text-center font-bold">{r ? Math.round(Number(r.percentage || 0)) : "-"}</td>
                         <td className="px-2 py-1 border border-slate-300 text-center font-bold">{r && r.status !== "Absent" ? Number(r.gpa || 0).toFixed(2) : "-"}</td>
                         <td className="px-2 py-1 border border-slate-300 text-center font-bold">{r?.grade || "-"}</td>
                       </tr>
@@ -312,8 +314,8 @@ const ResultSheet = () => {
                       );
                     })}
                     <td className="px-2 py-2 border border-slate-300 text-center font-bold">{r ? `${r.totalObtained}/${r.totalFullMarks}` : "—"}</td>
-                    <td className="px-2 py-2 border border-slate-300 text-center">{r ? `${r.percentage}%` : "—"}</td>
-                    <td className="px-2 py-2 border border-slate-300 text-center font-bold text-indigo-700">{r ? (r.status === "Absent" ? "—" : r.gpa.toFixed(2)) : "—"}</td>
+                    <td className="px-2 py-2 border border-slate-300 text-center">{r ? `${Math.round(Number(r.percentage || 0))}%` : "—"}</td>
+                    <td className="px-2 py-2 border border-slate-300 text-center font-bold text-indigo-700">{r ? (r.status === "Absent" ? "—" : Number(r.gpa || 0).toFixed(2)) : "—"}</td>
                     <td className="px-2 py-2 border border-slate-300 text-center">{r ? (<span className={`px-2 py-0.5 rounded-full text-xs font-bold ${r.status === "Pass" ? "bg-emerald-50 text-emerald-700" : r.status === "Absent" ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-700"}`}>{r.grade}</span>) : (<span className="text-slate-300">-</span>)}</td>
                     <td className="px-2 py-2 border border-slate-300 text-center">{r ? (<span className="text-xs font-semibold text-slate-700">{r.status === "Absent" ? "Absent" : getRemark(r.percentage)}</span>) : (<span className="text-slate-300">-</span>)}</td>
                   </tr>
@@ -398,17 +400,23 @@ const ResultSheet = () => {
         </div>
 
         {/* Signature */}
-        <div className="flex justify-between mt-10 px-6 pt-5">
+        <div className="grid grid-cols-3 gap-8 mt-10 px-6 pt-5">
           <div className="text-center">
-            <div className="w-44 border-b border-slate-700" />
+            <div className="h-14 flex items-end justify-center"><div className="w-44 border-b border-slate-500" /></div>
             <p className="mt-1.5 text-sm font-semibold text-slate-600">Class Teacher</p>
           </div>
           <div className="text-center">
-            <div className="w-44 border-b border-slate-700" />
+            <div className="h-14 flex items-end justify-center">
+              <img src={signatureController} alt="Exam Controller" className="h-14 w-auto object-contain max-w-full" />
+            </div>
+            <div className="border-b border-slate-500 mx-6 mt-1" />
             <p className="mt-1.5 text-sm font-semibold text-slate-600">Exam Controller</p>
           </div>
           <div className="text-center">
-            <div className="w-44 border-b border-slate-700" />
+            <div className="h-14 flex items-end justify-center">
+              <img src={signaturePrincipal} alt="Principal" className="h-14 w-auto object-contain max-w-full" />
+            </div>
+            <div className="border-b border-slate-500 mx-6 mt-1" />
             <p className="mt-1.5 text-sm font-semibold text-slate-600">Principal</p>
           </div>
         </div>

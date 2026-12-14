@@ -217,7 +217,7 @@ const ReportCard = ({ data, id }) => {
                               </Fragment>
                             );
                           })}
-                          <td className="px-2 py-1 text-center border border-slate-200 font-bold" rowSpan={2}>{Number(e.weightedMarks ?? 0).toFixed(0)}</td>
+                          <td className="px-2 py-1 text-center border border-slate-200 font-bold" rowSpan={2}>{Math.round(Number(e.weightedMarks ?? 0))}</td>
                           <td className="px-2 py-1 text-center border border-slate-200 font-bold" rowSpan={2}>{Number(e.gradePoint || 0).toFixed(2)}</td>
                           <td className="px-2 py-1 text-center border border-slate-200 font-bold" rowSpan={2}>{e.grade || "-"}</td>
                         </tr>
@@ -238,8 +238,8 @@ const ReportCard = ({ data, id }) => {
                     <tr className="bg-amber-50">
                       <td className="px-2 py-1 font-bold border border-slate-200 text-amber-700">Attendance</td>
                       {(result.examColumns || []).map((c) => <td key={c._id} colSpan={2} className="px-1 py-1 text-center border border-slate-200 text-slate-400">-</td>)}
-                      <td className="px-2 py-1 text-center border border-slate-200 font-bold">{Number((result.attendance.percentage * result.attendance.weight) / 100).toFixed(2)}</td>
-                      <td className="px-2 py-1 text-center border border-slate-200 text-[9px] text-slate-500" colSpan={2}>{result.attendance.presentDays}/{result.attendance.markedDays} days ({result.attendance.percentage}%)</td>
+                      <td className="px-2 py-1 text-center border border-slate-200 font-bold">{Math.round((Number(result.attendance.percentage) * Number(result.attendance.weight)) / 100)}</td>
+                      <td className="px-2 py-1 text-center border border-slate-200 text-[9px] text-slate-500" colSpan={2}>{result.attendance.presentDays}/{result.attendance.markedDays} days ({Math.round(Number(result.attendance.percentage))}%)</td>
                     </tr>
                   )}
                 </tbody>
@@ -247,7 +247,7 @@ const ReportCard = ({ data, id }) => {
                   <tr className="bg-[#07153B] text-white font-bold">
                     <td className="px-2 py-1.5 border border-slate-300">Total</td>
                     {(result.examColumns || []).map((c) => <td key={c._id} colSpan={2} className="px-1 py-1.5 text-center border border-slate-300">{c.weight}%</td>)}
-                    <td className="px-2 py-1.5 text-center border border-slate-300">{Number(result.percentage || 0).toFixed(2)}</td>
+                    <td className="px-2 py-1.5 text-center border border-slate-300">{Math.round(Number(result.percentage || 0))}</td>
                     <td className="px-2 py-1.5 text-center border border-slate-300">{isAbsent ? "-" : Number(result.gpa || 0).toFixed(2)}</td>
                     <td className="px-2 py-1.5 text-center border border-slate-300">{result.grade || "-"}</td>
                   </tr>

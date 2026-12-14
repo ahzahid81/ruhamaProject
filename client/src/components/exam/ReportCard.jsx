@@ -173,104 +173,127 @@ const ReportCard = ({ data, id }) => {
         {/* MARKS TABLE */}
         <div className="relative mt-2 flex-1 min-h-0 rounded-xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
           <div className="flex-shrink-0 bg-gradient-to-r from-[#07153B] to-[#12308F] text-white px-3 py-1.5 flex items-center justify-between">
-            <h2 className="text-sm font-bold tracking-wide">📊 Marks Sheet</h2>
+            <h2 className="text-sm font-bold tracking-wide">Marks Sheet</h2>
             <span className="text-[10px] text-indigo-200 font-medium">{entries.length} Subjects</span>
           </div>
-          <div className="bg-white flex-1 min-h-0 overflow-hidden flex flex-col">
+          <div className="bg-white flex-1 min-h-0 overflow-auto flex flex-col">
+            {exam.isCombined ? (
+              <table className="w-full text-[11px] border-collapse">
+                <thead>
+                  <tr className="bg-slate-100 text-slate-600 uppercase tracking-wider">
+                    <th className="px-2 py-2 text-left font-bold border-b border-slate-200">Subject</th>
+                    {(result.examColumns || []).map((c) => (
+                      <th key={c._id} className="px-2 py-2 text-center font-bold border-b border-slate-200">
+                        {c.examName}
+                        <div className="normal-case font-medium text-[9px] text-slate-400">{c.weight ? `(${c.weight}%)` : ""}</div>
+                      </th>
+                    ))}
+                    <th className="px-2 py-2 text-center font-bold border-b border-slate-200">Attendance<div className="normal-case font-medium text-[9px] text-slate-400">{result.attendance?.weight ? `(${result.attendance.weight}%)` : "(Class)"}</div></th>
+                    <th className="px-2 py-2 text-center font-bold border-b border-slate-200">Total</th>
+                    <th className="px-2 py-2 text-center font-bold border-b border-slate-200">GPA</th>
+                    <th className="px-2 py-2 text-center font-bold border-b border-slate-200">Grade</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {entries.filter((e) => e.subjectName !== "Attendance").map((e, i) => {
+                    const theme = SUBJECT_THEMES[i % SUBJECT_THEMES.length];
+                    const attPct = result.attendance?.percentage || 0;
+                    const attCounted = Number(result.attendance?.weight || 0) ? (attPct * Number(result.attendance.weight) / 100) : 0;
+                    return (
+                      <tr key={i} className={theme.soft}>
+                        <td className={`px-2 py-1.5 font-bold ${theme.text} border-b border-slate-100`}>
+                          <div>{e.subjectName}</div>
+                          <div className="text-[9px] font-normal text-slate-400">Actual: {e.obtainedMarks}/{e.fullMarks}</div>
+                        </td>
+                        {(result.examColumns || []).map((c) => {
+                          const p = (e.parts || []).find((x) => String(x.examId) === String(c._id));
+                          return (
+                            <td key={c._id} className="px-2 py-1.5 text-center border-b border-slate-100">
+                              {p ? (
+                                <div>
+                                  <div className="font-semibold">{Number(p.countedMarks).toFixed(2)}</div>
+                                  <div className="text-[9px] text-slate-400">{p.obtainedMarks}/{p.fullMarks}</div>
+                                </div>
+                              ) : <span className="text-slate-300">-</span>}
+                            </td>
+                          );
+                        })}
+                        <td className="px-2 py-1.5 text-center border-b border-slate-100">
+                          <div className="font-semibold">{attCounted ? attCounted.toFixed(2) : "-"}</div>
+                          <div className="text-[9px] text-slate-400">{result.attendance?.presentDays || 0}/{result.attendance?.markedDays || 0}d</div>
+                        </td>
+                        <td className="px-2 py-1.5 text-center font-bold border-b border-slate-100">{Number(e.weightedMarks ?? 0).toFixed(2)}</td>
+                        <td className="px-2 py-1.5 text-center border-b border-slate-100">{Number(e.gradePoint || 0).toFixed(2)}</td>
+                        <td className="px-2 py-1.5 text-center border-b border-slate-100">
+                          <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${e.status === "Fail" ? "bg-red-50 text-red-700" : e.status === "Absent" ? "bg-amber-50 text-amber-700" : `${theme.soft} ${theme.text}`}`}>{e.grade || "-"}</span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="bg-[#07153B] text-white font-bold">
+                    <td className="px-2 py-1.5">Total</td>
+                    {(result.examColumns || []).map((c) => (
+                      <td key={c._id} className="px-2 py-1.5 text-center">-</td>
+                    ))}
+                    <td className="px-2 py-1.5 text-center">{result.attendance?.presentDays || 0}/{result.attendance?.markedDays || 0}</td>
+                    <td className="px-2 py-1.5 text-center">{Number(result.percentage || 0).toFixed(2)}</td>
+                    <td className="px-2 py-1.5 text-center">{isAbsent ? "-" : Number(result.gpa || 0).toFixed(2)}</td>
+                    <td className="px-2 py-1.5 text-center">{result.grade || "-"}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            ) : (
             <table className="w-full text-xs flex-1 flex flex-col">
               <thead className="flex-shrink-0">
-                {exam.isCombined ? (
-                  <tr className="bg-slate-100 text-left text-[10px] text-slate-500 uppercase tracking-wider flex">
-                    <th className="px-3 py-2 font-bold text-slate-600 flex-[2]">Exam</th>
-                    <th className="px-2 py-2 text-center font-bold text-slate-600 flex-1">Actual Marks</th>
-                    <th className="px-2 py-2 text-center font-bold text-slate-600 flex-1">Actual %</th>
-                    <th className="px-2 py-2 text-center font-bold text-slate-600 flex-1">Weight</th>
-                    <th className="px-2 py-2 text-center font-bold text-slate-600 flex-1">Counted</th>
-                    <th className="px-2 py-2 text-center font-bold text-slate-600 flex-1">Grade</th>
-                  </tr>
-                ) : (
-                  <tr className="bg-slate-100 text-left text-[10px] text-slate-500 uppercase tracking-wider flex">
-                    <th className="px-3 py-2 font-bold text-slate-600 flex-[2]">Subject</th>
-                    <th className="px-2 py-2 text-center font-bold text-slate-600 flex-1">Full</th>
-                    <th className="px-2 py-2 text-center font-bold text-slate-600 flex-1">Obtained</th>
-                    <th className="px-2 py-2 text-center font-bold text-slate-600 flex-1">Grade</th>
-                    <th className="px-2 py-2 text-center font-bold text-slate-600 flex-1">Point</th>
-                    <th className="px-2 py-2 text-center font-bold text-slate-600 flex-1">Result</th>
-                  </tr>
-                )}
+                <tr className="bg-slate-100 text-left text-[10px] text-slate-500 uppercase tracking-wider flex">
+                  <th className="px-3 py-2 font-bold text-slate-600 flex-[2]">Subject</th>
+                  <th className="px-2 py-2 text-center font-bold text-slate-600 flex-1">Full</th>
+                  <th className="px-2 py-2 text-center font-bold text-slate-600 flex-1">Obtained</th>
+                  <th className="px-2 py-2 text-center font-bold text-slate-600 flex-1">Grade</th>
+                  <th className="px-2 py-2 text-center font-bold text-slate-600 flex-1">Point</th>
+                  <th className="px-2 py-2 text-center font-bold text-slate-600 flex-1">Result</th>
+                </tr>
               </thead>
               <tbody className="flex-1 flex flex-col divide-y divide-gray-100 overflow-hidden">
                 {entries.map((e, i) => {
                   const theme = SUBJECT_THEMES[i % SUBJECT_THEMES.length];
-                  const actualPct = e.actualPercentage !== undefined ? e.actualPercentage : (e.fullMarks ? Math.round((Number(e.obtainedMarks || 0) / e.fullMarks) * 1000) / 10 : 0);
-                  const counted = e.weightedMarks !== undefined ? e.weightedMarks : e.obtainedMarks;
-                  const weight = e.weight;
                   return (
                     <tr key={i} className={`flex flex-1 items-center ${theme.soft}`}>
                       <td className="px-3 py-1 flex items-center gap-2 flex-[2] min-w-0">
                         <span className={`w-1.5 h-4 rounded-full flex-shrink-0 ${theme.accent}`} />
                         <span className={`font-bold truncate ${theme.text}`}>{e.subjectName}</span>
                       </td>
-                      {exam.isCombined ? (
-                        <>
-                          <td className={`px-2 text-center font-bold flex-1 ${e.status === "Fail" ? "text-red-600" : e.status === "Absent" ? "text-amber-600" : theme.text}`}>
-                            {e.subjectName === "Attendance"
-                              ? (e.status === "Absent" ? "-" : `${e.obtainedMarks}%`)
-                              : (e.status === "Absent" ? "Absent" : `${e.obtainedMarks}/${e.fullMarks}`)}
-                          </td>
-                          <td className="px-2 text-center text-slate-600 flex-1">{e.status === "Absent" && e.subjectName !== "Attendance" ? "-" : `${actualPct}%`}</td>
-                          <td className="px-2 text-center text-slate-600 flex-1">{weight === undefined || weight === "" ? "-" : `${weight}%`}</td>
-                          <td className={`px-2 text-center font-bold flex-1 ${theme.text}`}>{weight === undefined || weight === "" ? "-" : Number(counted).toFixed(2)}</td>
-                          <td className="px-2 text-center flex-1">
-                            <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${e.status === "Fail" ? "bg-red-50 text-red-700" : e.status === "Absent" ? "bg-amber-50 text-amber-700" : `${theme.soft} ${theme.text}`}`}>
-                              {e.grade || "-"}
-                            </span>
-                          </td>
-                        </>
-                      ) : (
-                        <>
-                          <td className="px-2 text-center text-slate-500 flex-1">{e.fullMarks}</td>
-                          <td className={`px-2 text-center font-bold flex-1 ${e.status === "Fail" ? "text-red-600" : e.status === "Absent" ? "text-amber-600" : theme.text}`}>
-                            {e.status === "Absent" ? "—" : e.obtainedMarks}
-                          </td>
-                          <td className="px-2 text-center flex-1">
-                            <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${e.status === "Fail" ? "bg-red-50 text-red-700" : e.status === "Absent" ? "bg-amber-50 text-amber-700" : `${theme.soft} ${theme.text}`}`}>
-                              {e.grade}
-                            </span>
-                          </td>
-                          <td className={`px-2 text-center font-bold flex-1 ${e.status === "Absent" ? "text-slate-400" : theme.text}`}>
-                            {e.status === "Absent" ? "—" : e.gradePoint.toFixed(1)}
-                          </td>
-                          <td className={`px-2 text-center font-bold flex-1 ${e.status === "Fail" ? "text-red-600" : e.status === "Absent" ? "text-amber-600" : theme.text}`}>
-                            {e.status === "Absent" ? "Absent" : e.status}
-                          </td>
-                        </>
-                      )}
+                      <td className="px-2 text-center text-slate-500 flex-1">{e.fullMarks}</td>
+                      <td className={`px-2 text-center font-bold flex-1 ${e.status === "Fail" ? "text-red-600" : e.status === "Absent" ? "text-amber-600" : theme.text}`}>
+                        {e.status === "Absent" ? "—" : e.obtainedMarks}
+                      </td>
+                      <td className="px-2 text-center flex-1">
+                        <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${e.status === "Fail" ? "bg-red-50 text-red-700" : e.status === "Absent" ? "bg-amber-50 text-amber-700" : `${theme.soft} ${theme.text}`}`}>
+                          {e.grade}
+                        </span>
+                      </td>
+                      <td className={`px-2 text-center font-bold flex-1 ${e.status === "Absent" ? "text-slate-400" : theme.text}`}>
+                        {e.status === "Absent" ? "—" : e.gradePoint.toFixed(1)}
+                      </td>
+                      <td className={`px-2 text-center font-bold flex-1 ${e.status === "Fail" ? "text-red-600" : e.status === "Absent" ? "text-amber-600" : theme.text}`}>
+                        {e.status === "Absent" ? "Absent" : e.status}
+                      </td>
                     </tr>
                   );
                 })}
                 <tr className="flex flex-shrink-0 bg-gradient-to-r from-[#07153B] to-[#12308F] font-bold text-white items-center">
                   <td className="px-3 py-1.5 flex-[2]">Total</td>
-                  {exam.isCombined ? (
-                    <>
-                      <td className="px-2 py-1.5 text-center flex-1">{result.examPercentage !== undefined ? `${result.examPercentage}%` : "-"}</td>
-                      <td className="px-2 py-1.5 text-center flex-1">{result.examPercentage !== undefined ? `${result.examPercentage}%` : `${result.percentage}%`}</td>
-                      <td className="px-2 py-1.5 text-center flex-1">{result.weighting?.totalAssignedWeight ? `${result.weighting.totalAssignedWeight}%` : "-"}</td>
-                      <td className="px-2 py-1.5 text-center flex-1">{Number(result.percentage || 0).toFixed(2)}</td>
-                      <td className={`px-2 py-1.5 text-center font-black flex-1 ${isFail ? "text-red-300" : isAbsent ? "text-amber-300" : "text-emerald-300"}`}>{result.status}</td>
-                    </>
-                  ) : (
-                    <>
-                      <td className="px-2 py-1.5 text-center flex-1">{result.totalFullMarks}</td>
-                      <td className="px-2 py-1.5 text-center flex-1">{result.totalObtained}</td>
-                      <td className="px-2 py-1.5 text-center flex-1">{result.grade || "—"}</td>
-                      <td className="px-2 py-1.5 text-center flex-1">{isAbsent ? "—" : isFail ? "0.00" : result.gpa.toFixed(2)}</td>
-                      <td className={`px-2 py-1.5 text-center font-black flex-1 ${isFail ? "text-red-300" : isAbsent ? "text-amber-300" : "text-emerald-300"}`}>{result.status}</td>
-                    </>
-                  )}
+                  <td className="px-2 py-1.5 text-center flex-1">{result.totalFullMarks}</td>
+                  <td className="px-2 py-1.5 text-center flex-1">{result.totalObtained}</td>
+                  <td className="px-2 py-1.5 text-center flex-1">{result.grade || "—"}</td>
+                  <td className="px-2 py-1.5 text-center flex-1">{isAbsent ? "—" : isFail ? "0.00" : result.gpa.toFixed(2)}</td>
+                  <td className={`px-2 py-1.5 text-center font-black flex-1 ${isFail ? "text-red-300" : isAbsent ? "text-amber-300" : "text-emerald-300"}`}>{result.status}</td>
                 </tr>
               </tbody>
             </table>
+            )}
           </div>
         </div>
 

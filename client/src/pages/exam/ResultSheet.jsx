@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import api from "../../services/api";
 import { Printer, ArrowLeft, Loader2 } from "lucide-react";
@@ -193,6 +193,85 @@ const ResultSheet = () => {
 
         {/* Marks Table */}
         <div className="overflow-x-auto">
+          {exam.isCombined ? (
+            <table className="w-full text-[11px] text-slate-800 border-collapse">
+              <thead>
+                <tr className="bg-[#07153B] text-white">
+                  <th className="px-2 py-2 border border-slate-300 font-bold text-left">Student</th>
+                  <th className="px-2 py-2 border border-slate-300 font-bold text-left">Subjects</th>
+                  {(data.examColumns || []).map((c) => (
+                    <th key={c._id} className="px-2 py-2 border border-slate-300 font-bold text-center">
+                      {c.examName}
+                      <div className="font-normal text-[9px] text-indigo-200">({c.weight}%)</div>
+                    </th>
+                  ))}
+                  {rows.some((row) => (row.result?.attendance?.weight || 0) > 0) && (
+                    <th className="px-2 py-2 border border-slate-300 font-bold text-center">Attendance ({rows.find((row)=>(row.result?.attendance?.weight||0)>0)?.result?.attendance?.weight}%)</th>
+                  )}
+                  <th className="px-2 py-2 border border-slate-300 font-bold text-center">Total</th>
+                  <th className="px-2 py-2 border border-slate-300 font-bold text-center">GPA</th>
+                  <th className="px-2 py-2 border border-slate-300 font-bold text-center">Grade</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => {
+                  const r = row.result;
+                  const subs = (r?.entries || []).filter((e) => e.subjectName !== "Attendance");
+                  const showAtt = (r?.attendance?.weight || 0) > 0;
+                  const anyAttWeighted = rows.some((x) => (x.result?.attendance?.weight || 0) > 0);
+                  return (
+                    <React.Fragment key={row.serial}>
+                      {subs.map((e, si) => (
+                        <React.Fragment key={row.serial + "-" + si}>
+                          <tr className="bg-white">
+                            {si === 0 && (
+                              <td className="px-2 py-1 border border-slate-300 font-semibold align-top" rowSpan={subs.length * 2 + 1}>
+                                <div className="font-bold">{row.name}</div>
+                                <div className="text-[10px] text-slate-500">{row.studentId}</div>
+                              </td>
+                            )}
+                            <td className="px-2 py-1 border border-slate-300 font-medium">{e.subjectName} <span className="text-slate-400 text-[10px]">Combined</span></td>
+                            {(data.examColumns || []).map((c) => {
+                              const p = (e.parts || []).find((x) => String(x.examId) === String(c._id));
+                              return <td key={c._id} className="px-1 py-1 border border-slate-300 text-center font-semibold">{p ? Number(p.countedMarks).toFixed(0) : "-"}</td>;
+                            })}
+                            {si === 0 && showAtt && (
+                              <td className="px-1 py-1 border border-slate-300 text-center align-top" rowSpan={subs.length * 2 + 1}>
+                                <div className="font-semibold">{r.attendance.presentDays}/{r.attendance.markedDays}</div>
+                                <div className="text-[9px] text-slate-500">{r.attendance.percentage}%</div>
+                                <div className="text-[9px] text-indigo-700 font-semibold">Counted {Number((r.attendance.percentage * r.attendance.weight) / 100).toFixed(2)}</div>
+                              </td>
+                            )}
+                            {si === 0 && !showAtt && anyAttWeighted && (
+                              <td className="px-1 py-1 border border-slate-300 text-center text-slate-400 align-top" rowSpan={subs.length * 2 + 1}>-</td>
+                            )}
+                            <td className="px-2 py-1 border border-slate-300 text-center font-bold" rowSpan={2}>{Number(e.weightedMarks ?? 0).toFixed(0)}</td>
+                            <td className="px-2 py-1 border border-slate-300 text-center font-bold" rowSpan={2}>{Number(e.gradePoint || 0).toFixed(2)}</td>
+                            <td className="px-2 py-1 border border-slate-300 text-center font-bold" rowSpan={2}>{e.grade || "-"}</td>
+                          </tr>
+                          <tr className="bg-slate-50/70">
+                            <td className="px-2 py-1 border border-slate-300 text-[10px] text-slate-500">{e.subjectName} Actual</td>
+                            {(data.examColumns || []).map((c) => {
+                              const p = (e.parts || []).find((x) => String(x.examId) === String(c._id));
+                              return <td key={c._id} className="px-1 py-1 border border-slate-300 text-center text-slate-500">{p ? p.obtainedMarks : "-"}</td>;
+                            })}
+                          </tr>
+                        </React.Fragment>
+                      ))}
+                      <tr className="bg-[#f8fafc] font-semibold">
+                        <td className="px-2 py-1 border border-slate-300" colSpan={2}>Total</td>
+                        {(data.examColumns || []).map((c) => <td key={c._id} className="px-1 py-1 border border-slate-300 text-center text-slate-400">{c.weight}%</td>)}
+                        {!showAtt && anyAttWeighted && <td className="px-1 py-1 border border-slate-300 text-center text-slate-400"></td>}
+                        <td className="px-2 py-1 border border-slate-300 text-center font-bold">{r ? Number(r.percentage || 0).toFixed(2) : "-"}</td>
+                        <td className="px-2 py-1 border border-slate-300 text-center font-bold">{r && r.status !== "Absent" ? Number(r.gpa || 0).toFixed(2) : "-"}</td>
+                        <td className="px-2 py-1 border border-slate-300 text-center font-bold">{r?.grade || "-"}</td>
+                      </tr>
+                    </React.Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          ) : (
           <table className="w-full text-[13px] text-slate-800 border-collapse">
             <thead>
               <tr className="bg-[#07153B] text-white">
@@ -220,7 +299,6 @@ const ResultSheet = () => {
                     <td className="px-3 py-2 border border-slate-300 text-center font-bold">{row.serial}</td>
                     <td className="px-3 py-2 border border-slate-300">{row.studentId}</td>
                     <td className="px-3 py-2 border border-slate-300 font-semibold">{row.name}</td>
-
                     {subjects.map((sub) => {
                       const m = row.markMap[String(sub._id)];
                       const val = m?.obtainedMarks;
@@ -229,42 +307,21 @@ const ResultSheet = () => {
                       const absent = m?.status === "Absent" || isEmpty;
                       return (
                         <td key={sub._id} className="px-2 py-2 border border-slate-300 text-center">
-                          {absent ? (
-                            <span className="text-amber-600 font-bold">A</span>
-                          ) : (
-                            <span className={fail ? "text-red-600 font-semibold" : ""}>{val}</span>
-                          )}
+                          {absent ? (<span className="text-amber-600 font-bold">A</span>) : (<span className={fail ? "text-red-600 font-semibold" : ""}>{val}</span>)}
                         </td>
                       );
                     })}
-                    <td className="px-2 py-2 border border-slate-300 text-center font-bold">
-                      {r ? `${r.totalObtained}/${r.totalFullMarks}` : "—"}
-                    </td>
+                    <td className="px-2 py-2 border border-slate-300 text-center font-bold">{r ? `${r.totalObtained}/${r.totalFullMarks}` : "—"}</td>
                     <td className="px-2 py-2 border border-slate-300 text-center">{r ? `${r.percentage}%` : "—"}</td>
                     <td className="px-2 py-2 border border-slate-300 text-center font-bold text-indigo-700">{r ? (r.status === "Absent" ? "—" : r.gpa.toFixed(2)) : "—"}</td>
-                    <td className="px-2 py-2 border border-slate-300 text-center">
-                      {r ? (
-                        <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${r.status === "Pass" ? "bg-emerald-50 text-emerald-700" : r.status === "Absent" ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-700"}`}>
-                          {r.grade}
-                        </span>
-                      ) : (
-                        <span className="text-slate-300">—</span>
-                      )}
-                    </td>
-                    <td className="px-2 py-2 border border-slate-300 text-center">
-                      {r ? (
-                        <span className="text-xs font-semibold text-slate-700">
-                          {r.status === "Absent" ? "Absent" : getRemark(r.percentage)}
-                        </span>
-                      ) : (
-                        <span className="text-slate-300">—</span>
-                      )}
-                    </td>
+                    <td className="px-2 py-2 border border-slate-300 text-center">{r ? (<span className={`px-2 py-0.5 rounded-full text-xs font-bold ${r.status === "Pass" ? "bg-emerald-50 text-emerald-700" : r.status === "Absent" ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-700"}`}>{r.grade}</span>) : (<span className="text-slate-300">-</span>)}</td>
+                    <td className="px-2 py-2 border border-slate-300 text-center">{r ? (<span className="text-xs font-semibold text-slate-700">{r.status === "Absent" ? "Absent" : getRemark(r.percentage)}</span>) : (<span className="text-slate-300">-</span>)}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+          )}
         </div>
 
         {/* Grade Summary & Grading System */}

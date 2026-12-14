@@ -264,7 +264,7 @@ const ResultSheet = () => {
                         <td className="px-2 py-1 border border-slate-300" colSpan={2}>Total</td>
                         {(data.examColumns || []).map((c) => <td key={c._id} className="px-1 py-1 border border-slate-300 text-center text-slate-400">{c.weight}%</td>)}
                         {!showAtt && anyAttWeighted && <td className="px-1 py-1 border border-slate-300 text-center text-slate-400"></td>}
-                        <td className="px-2 py-1 border border-slate-300 text-center font-bold">{r ? Math.round(Number(r.percentage || 0)) : "-"}</td>
+                        <td className="px-2 py-1 border border-slate-300 text-center font-bold">{r ? Math.round(Number(r.totalObtained || 0)) : "-"}</td>
                         <td className="px-2 py-1 border border-slate-300 text-center font-bold">{r && r.status !== "Absent" ? Number(r.gpa || 0).toFixed(2) : "-"}</td>
                         <td className="px-2 py-1 border border-slate-300 text-center font-bold">{r?.grade || "-"}</td>
                       </tr>

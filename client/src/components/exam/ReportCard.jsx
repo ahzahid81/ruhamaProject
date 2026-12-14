@@ -247,7 +247,7 @@ const ReportCard = ({ data, id }) => {
                   <tr className="bg-[#07153B] text-white font-bold">
                     <td className="px-2 py-1.5 border border-slate-300">Total</td>
                     {(result.examColumns || []).map((c) => <td key={c._id} colSpan={2} className="px-1 py-1.5 text-center border border-slate-300">{c.weight}%</td>)}
-                    <td className="px-2 py-1.5 text-center border border-slate-300">{Math.round(Number(result.percentage || 0))}</td>
+                    <td className="px-2 py-1.5 text-center border border-slate-300">{Math.round(Number(result.totalObtained || 0))}</td>
                     <td className="px-2 py-1.5 text-center border border-slate-300">{isAbsent ? "-" : Number(result.gpa || 0).toFixed(2)}</td>
                     <td className="px-2 py-1.5 text-center border border-slate-300">{result.grade || "-"}</td>
                   </tr>

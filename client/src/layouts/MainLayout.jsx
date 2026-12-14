@@ -83,6 +83,7 @@ const navGroups = [
       { name: "Exam Attendance", path: "/exam/attendance", icon: ScanLine, roles: ["admin", "account-manager", "teacher"] },
       { name: "Marks Entry", path: "/exam/marks-entry", icon: BookOpen, roles: ["admin", "account-manager", "teacher"] },
       { name: "Exam Results", path: "/exam/results", icon: BarChart3, roles: ["admin", "account-manager", "teacher"] },
+      { name: "Combine Exam", path: "/exam/combined/new", icon: Scroll, roles: ["admin"] },
       { name: "Exam Management", path: "/exam/management", icon: FileText, roles: ["admin"] },
     ],
   },

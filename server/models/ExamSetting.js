@@ -99,8 +99,9 @@ const examSettingSchema = new mongoose.Schema(
     resultPublishDate: Date,
 
     // A combined exam has no marks entry of its own. Its results are computed
-    // from every other (non-combined) exam in the same academic session, then
-    // weighted with exam attendance by the percentage below.
+    // from selected (non-combined) exams in the same academic session.
+    // Each exam can have an optional percentage weight; attendance can also
+    // carry a weight. When weights are provided they must total 100%.
     isCombined: {
       type: Boolean,
       default: false,
@@ -108,10 +109,26 @@ const examSettingSchema = new mongoose.Schema(
 
     combineAttendanceWeight: {
       type: Number,
-      default: 10,
+      default: 0,
       min: 0,
       max: 100,
     },
+
+    combineExamWeights: [
+      {
+        exam: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "ExamSetting",
+          required: true,
+        },
+        weight: {
+          type: Number,
+          default: 0,
+          min: 0,
+          max: 100,
+        },
+      },
+    ],
 
     requiredFees: [requiredFeeSchema],
 

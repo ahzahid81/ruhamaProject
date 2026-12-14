@@ -137,6 +137,10 @@ const combinedExamPayload = (exam) => ({
   academicSession: exam.academicSession,
   isCombined: true,
   combineAttendanceWeight: exam.combineAttendanceWeight,
+  combineExamWeights: (exam.combineExamWeights || []).map((w) => ({
+    exam: w.exam?._id || w.exam,
+    weight: Number(w.weight) || 0,
+  })),
 });
 
 const ATTENDANCE_SUBJECT = {
@@ -148,10 +152,27 @@ const ATTENDANCE_SUBJECT = {
 };
 
 const buildCombinedData = async (exam, className, options = {}) => {
-  const sourceExams = await ExamSetting.find({
+  const allSessionExams = await ExamSetting.find({
     academicSession: exam.academicSession,
     isCombined: { $ne: true },
   }).sort({ createdAt: 1, _id: 1 });
+
+  const configured = (exam.combineExamWeights || [])
+    .map((w) => ({ id: String(w.exam?._id || w.exam), weight: Number(w.weight) || 0 }))
+    .filter((w) => w.id);
+
+  const configuredIds = new Set(configured.map((w) => w.id));
+  const weightByExam = new Map(configured.map((w) => [w.id, w.weight]));
+
+  let sourceExams;
+  if (configuredIds.size > 0) {
+    const byId = new Map(allSessionExams.map((e) => [String(e._id), e]));
+    sourceExams = configured
+      .filter((w) => byId.has(w.id))
+      .map((w) => byId.get(w.id));
+  } else {
+    sourceExams = allSessionExams;
+  }
 
   const sourceExamIds = sourceExams.map((e) => e._id);
 
@@ -164,9 +185,20 @@ const buildCombinedData = async (exam, className, options = {}) => {
 
   const results = rawResults.map((r) => normalizeHifz(normalizeAbsent(r.toObject())));
 
+  // Attendance is collected across the selected source exams.
   const attendance = sourceExamIds.length
     ? await ExamAttendance.find({ exam: { $in: sourceExamIds }, className })
     : [];
+
+  // For display in the combine form: per-exam attendance summary.
+  const attendanceByExam = new Map();
+  attendance.forEach((a) => {
+    const eid = String(a.exam);
+    const rec = attendanceByExam.get(eid) || { markedDays: 0, presentDays: 0 };
+    rec.markedDays += 1;
+    if (a.status === "Present" || a.status === "Late") rec.presentDays += 1;
+    attendanceByExam.set(eid, rec);
+  });
 
   let students = await sortStudents(
     await Student.find({
@@ -192,8 +224,6 @@ const buildCombinedData = async (exam, className, options = {}) => {
     attendanceByStudent.set(sid, rec);
   });
 
-  // Pull in any student that has a result but is no longer in the roster
-  // (e.g. marked inactive mid-session) so their result is not dropped.
   const knownStudents = new Set(students.map((s) => String(s._id)));
   results.forEach((r) => {
     const st = r.student;
@@ -218,27 +248,34 @@ const buildCombinedData = async (exam, className, options = {}) => {
 
   const usedExamIds = new Set(results.map((r) => String(r.exam)));
   const examSubjects = sourceExams
-    .filter((e) => usedExamIds.has(String(e._id)))
+    .filter((e) => usedExamIds.has(String(e._id)) || configuredIds.has(String(e._id)) || configuredIds.size === 0)
     .map((e, index) => {
       const totals = results
         .filter((r) => String(r.exam) === String(e._id))
         .map((r) => Number(r.totalFullMarks) || 0);
       const fullMarks = totals.length ? Math.max(...totals) : 100;
+      const att = attendanceByExam.get(String(e._id)) || { markedDays: 0, presentDays: 0 };
       return {
         _id: e._id,
         subjectName: e.examName,
         fullMarks,
         passMarks: Math.round(fullMarks * 0.33),
         order: index,
+        weight: Number(weightByExam.get(String(e._id)) || 0),
+        attendance: {
+          markedDays: att.markedDays,
+          presentDays: att.presentDays,
+          percentage: att.markedDays ? round1((att.presentDays / att.markedDays) * 100) : 0,
+        },
       };
     });
 
-  const subjectList = [...examSubjects, ATTENDANCE_SUBJECT];
+  const attendanceWeight = Math.max(0, Math.min(100, Number(exam.combineAttendanceWeight) || 0));
+  const totalExamWeight = examSubjects.reduce((sum, s) => sum + (Number(s.weight) || 0), 0);
+  const totalAssignedWeight = round1(totalExamWeight + attendanceWeight);
+  const hasWeights = totalAssignedWeight > 0;
 
-  const weight = Math.max(
-    0,
-    Math.min(100, Number(exam.combineAttendanceWeight) || 0)
-  );
+  const subjectList = [...examSubjects, { ...ATTENDANCE_SUBJECT, weight: attendanceWeight }];
 
   const rows = students.map((s) => {
     const sid = String(s._id);
@@ -247,22 +284,34 @@ const buildCombinedData = async (exam, className, options = {}) => {
 
     let totalFull = 0;
     let totalObtained = 0;
+    let weightedTotal = 0;
     const entries = [];
 
     examSubjects.forEach((sub) => {
       const r = examResults[String(sub._id)];
-      if (!r) return;
-      totalFull += Number(r.totalFullMarks) || 0;
-      totalObtained += Number(r.totalObtained) || 0;
+      const examFull = r ? Number(r.totalFullMarks) || 0 : 0;
+      const examObtained = r ? Number(r.totalObtained) || 0 : 0;
+      if (r) {
+        totalFull += examFull;
+        totalObtained += examObtained;
+      }
+      const actualPercentage = examFull ? round1((examObtained / examFull) * 100) : 0;
+      const weight = Number(sub.weight) || 0;
+      const countedMarks = hasWeights ? round1(actualPercentage * (weight / 100)) : actualPercentage;
+      if (hasWeights) weightedTotal += countedMarks;
+
       entries.push({
         subject: sub._id,
         subjectName: sub.subjectName,
-        fullMarks: Number(r.totalFullMarks) || 0,
-        passMarks: Math.round((Number(r.totalFullMarks) || 0) * 0.33),
-        obtainedMarks: Number(r.totalObtained) || 0,
-        grade: r.grade,
-        gradePoint: Number(r.gpa) || 0,
-        status: r.status,
+        fullMarks: examFull || sub.fullMarks || 100,
+        passMarks: Math.round((examFull || sub.fullMarks || 100) * 0.33),
+        obtainedMarks: examObtained,
+        actualPercentage,
+        weightedMarks: countedMarks,
+        weight,
+        grade: r ? r.grade : "Abs",
+        gradePoint: r ? Number(r.gpa) || 0 : 0,
+        status: r ? r.status : "Absent",
       });
     });
 
@@ -270,13 +319,19 @@ const buildCombinedData = async (exam, className, options = {}) => {
     const attendancePercentage = att.markedDays
       ? round1((att.presentDays / att.markedDays) * 100)
       : 0;
-    const useAttendance = weight > 0 && att.markedDays > 0;
-    const finalPercentage = useAttendance
-      ? round1(
-          examPercentage * ((100 - weight) / 100) +
-            attendancePercentage * (weight / 100)
-        )
-      : examPercentage;
+    const attendanceCounted = hasWeights ? round1(attendancePercentage * (attendanceWeight / 100)) : attendancePercentage;
+    if (hasWeights) weightedTotal += attendanceCounted;
+
+    // Backward-compatible fallback when no per-exam weights are assigned.
+    let finalPercentage;
+    if (hasWeights) {
+      finalPercentage = round1(weightedTotal);
+    } else {
+      const useAttendance = attendanceWeight > 0 && att.markedDays > 0;
+      finalPercentage = useAttendance
+        ? round1(examPercentage * ((100 - attendanceWeight) / 100) + attendancePercentage * (attendanceWeight / 100))
+        : examPercentage;
+    }
 
     const attGrade = getGrade(attendancePercentage, 33, 100);
     entries.push({
@@ -285,6 +340,9 @@ const buildCombinedData = async (exam, className, options = {}) => {
       fullMarks: 100,
       passMarks: 33,
       obtainedMarks: att.markedDays ? attendancePercentage : 0,
+      actualPercentage: attendancePercentage,
+      weightedMarks: attendanceCounted,
+      weight: attendanceWeight,
       grade: att.markedDays ? attGrade.grade : "Abs",
       gradePoint: att.markedDays ? attGrade.gradePoint : 0,
       status: att.markedDays ? attGrade.status : "Absent",
@@ -312,16 +370,27 @@ const buildCombinedData = async (exam, className, options = {}) => {
       division: division.division,
       status: isAbsent ? "Absent" : finalGrade.status,
       examPercentage,
+      weightedPercentage: finalPercentage,
       attendance: {
         markedDays: att.markedDays,
         presentDays: att.presentDays,
         percentage: attendancePercentage,
-        weight,
+        weight: attendanceWeight,
+      },
+      weighting: {
+        hasWeights,
+        totalAssignedWeight,
+        attendanceWeight,
       },
     };
   });
 
-  return { examSubjects, subjectList, rows };
+  return {
+    examSubjects,
+    subjectList,
+    rows,
+    meta: { hasWeights, totalAssignedWeight, attendanceWeight, examCount: examSubjects.length },
+  };
 };
 
 const sortCombinedRows = (rows) =>
@@ -395,10 +464,10 @@ const getStudentsForMarks = async (req, res) => {
     }
 
     if (exam.isCombined) {
-      const { subjectList, rows } = await buildCombinedData(exam, className);
+      const { subjectList, rows, meta, examSubjects } = await buildCombinedData(exam, className);
       return res
         .status(200)
-        .json(combinedStudentsPayload(subjectList, rows, className, exam));
+        .json({ ...combinedStudentsPayload(subjectList, rows, className, exam), meta, examSubjects });
     }
 
     const subjects = await ExamSubject.find({ exam: examId, className }).sort({ order: 1, subjectName: 1 });
@@ -792,7 +861,7 @@ const getResults = async (req, res) => {
       if (!className) {
         return res.status(400).json({ success: false, message: "className is required." });
       }
-      const { examSubjects, rows } = await buildCombinedData(exam, className);
+      const { examSubjects, rows, meta } = await buildCombinedData(exam, className);
       const results = sortCombinedRows(rows);
 
       let lastRank = 0;
@@ -811,8 +880,9 @@ const getResults = async (req, res) => {
         success: true,
         exam: combinedExamPayload(exam),
         className,
-        subjects: examSubjects,
+        subjects: [...examSubjects, { ...ATTENDANCE_SUBJECT, weight: meta?.attendanceWeight || 0 }],
         results,
+        meta,
       });
     }
 
@@ -874,13 +944,13 @@ const getResult = async (req, res) => {
     }
 
     if (exam.isCombined) {
-      const { rows } = await buildCombinedData(exam, student.className, {
+      const { rows, meta } = await buildCombinedData(exam, student.className, {
         studentId: student._id,
       });
       const hasExamEntries = rows[0]?.entries?.some((e) => e.subject);
       const combinedResult =
         hasExamEntries
-          ? rows[0]
+          ? { ...rows[0], weighting: rows[0].weighting || meta || { hasWeights: false, totalAssignedWeight: 0, attendanceWeight: 0 } }
           : {
               entries: [],
               totalFullMarks: 0,
@@ -890,6 +960,7 @@ const getResult = async (req, res) => {
               grade: "",
               division: "",
               status: "Not Submitted",
+              weighting: meta || { hasWeights: false, totalAssignedWeight: 0, attendanceWeight: 0 },
             };
 
       return res.status(200).json({

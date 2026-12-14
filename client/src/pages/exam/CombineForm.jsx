@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import { invalidate, useExams, useSettings } from "../../services/resources";
 import { PageLoader } from "../../components/Loader";
@@ -11,7 +11,7 @@ const emptyForm = {
   examName: "",
   examCode: "",
   academicSession: String(new Date().getFullYear()),
-  combineAttendanceWeight: 10,
+  combineAttendanceWeight: "",
   isActive: true,
   remarks: "",
   isCombined: true,
@@ -24,8 +24,11 @@ export default function CombineForm() {
   const editing = Boolean(id);
 
   const [form, setForm] = useState(emptyForm);
+  const [weights, setWeights] = useState({});
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
+  const [attendanceByExam, setAttendanceByExam] = useState({});
+  const [loadingAttendance, setLoadingAttendance] = useState(false);
 
   const settingsQuery = useSettings();
   const examsQuery = useExams();
@@ -42,14 +45,20 @@ export default function CombineForm() {
   if (!hydrated && settingsReady && examReady) {
     setHydrated(true);
     if (editing && sourceExam) {
+      const map = {};
+      (sourceExam.combineExamWeights || []).forEach((w) => {
+        const examId = w.exam?._id || w.exam;
+        if (examId) map[String(examId)] = w.weight === 0 ? "" : String(w.weight);
+      });
+      setWeights(map);
       setForm({
         examName: sourceExam.examName,
         examCode: sourceExam.examCode || slugCode(sourceExam.examName),
         academicSession: sourceExam.academicSession || String(new Date().getFullYear()),
         combineAttendanceWeight:
-          sourceExam.combineAttendanceWeight !== undefined
-            ? sourceExam.combineAttendanceWeight
-            : 10,
+          sourceExam.combineAttendanceWeight === 0 || sourceExam.combineAttendanceWeight === undefined
+            ? ""
+            : String(sourceExam.combineAttendanceWeight),
         isActive: sourceExam.isActive !== false,
         remarks: sourceExam.remarks || "",
         isCombined: true,
@@ -57,11 +66,45 @@ export default function CombineForm() {
     } else if (!editing) {
       setForm({
         ...emptyForm,
-        academicSession:
-          systemSettings?.currentSession || String(new Date().getFullYear()),
+        academicSession: systemSettings?.currentSession || String(new Date().getFullYear()),
       });
     }
   }
+
+  const sessionExams = useMemo(
+    () => exams.filter((e) => !e.isCombined && String(e.academicSession) === String(form.academicSession)),
+    [exams, form.academicSession]
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      if (!sessionExams.length) {
+        setAttendanceByExam({});
+        return;
+      }
+      setLoadingAttendance(true);
+      try {
+        const pairs = await Promise.all(
+          sessionExams.map(async (exam) => {
+            try {
+              const res = await api.get(`/exam-attendance/exam/${exam._id}`);
+              const total = Number(res.data?.total || 0);
+              const present = Number(res.data?.present || 0);
+              return [exam._id, { total, present, percentage: total ? Math.round((present / total) * 1000) / 10 : 0 }];
+            } catch {
+              return [exam._id, { total: 0, present: 0, percentage: 0 }];
+            }
+          })
+        );
+        if (!cancelled) setAttendanceByExam(Object.fromEntries(pairs));
+      } finally {
+        if (!cancelled) setLoadingAttendance(false);
+      }
+    };
+    load();
+    return () => { cancelled = true; };
+  }, [sessionExams]);
 
   const loading = !hydrated;
   const loadError =
@@ -80,23 +123,48 @@ export default function CombineForm() {
     const value = e.target.type === "checkbox" ? e.target.checked : e.target.value;
     if (name === "examName" && !editing) {
       setForm({ ...form, examName: value, examCode: slugCode(value) });
+    } else if (name === "academicSession") {
+      setForm({ ...form, academicSession: value });
+      setWeights({});
     } else {
       setForm({ ...form, [name]: value });
     }
   };
+
+  const setExamWeight = (examId, value) => {
+    setWeights((prev) => ({ ...prev, [examId]: value }));
+  };
+
+  const parseWeight = (v) => {
+    if (v === "" || v === null || v === undefined) return 0;
+    const n = Number(v);
+    if (Number.isNaN(n)) return 0;
+    return Math.max(0, Math.min(100, n));
+  };
+
+  const attendanceWeight = parseWeight(form.combineAttendanceWeight);
+  const examWeightTotal = sessionExams.reduce((sum, ex) => sum + parseWeight(weights[ex._id]), 0);
+  const totalAssigned = Math.round((examWeightTotal + attendanceWeight) * 100) / 100;
+  const hasAnyWeight = totalAssigned > 0 || Object.values(weights).some((v) => v !== "" && v !== null && v !== undefined) || form.combineAttendanceWeight !== "";
+  const totalValid = !hasAnyWeight || Math.abs(totalAssigned - 100) < 0.01;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.examName.trim() || !form.examCode.trim()) {
       return showToast("Name and code are required.", "error");
     }
+    if (!totalValid) {
+      return showToast(`Total assigned percentage must be 100%. Current total: ${totalAssigned}%`, "error");
+    }
+    const combineExamWeights = sessionExams
+      .filter((ex) => parseWeight(weights[ex._id]) > 0)
+      .map((ex) => ({ exam: ex._id, weight: parseWeight(weights[ex._id]) }));
+
     const payload = {
       ...form,
       isCombined: true,
-      combineAttendanceWeight: Math.max(
-        0,
-        Math.min(100, Number(form.combineAttendanceWeight) || 0)
-      ),
+      combineAttendanceWeight: attendanceWeight,
+      combineExamWeights,
     };
     setSaving(true);
     try {
@@ -138,7 +206,7 @@ export default function CombineForm() {
           {editing ? "Edit Combined Result" : "New Combined Result"}
         </h1>
         <p className="text-sm text-gray-500 mt-1">
-          No marks entry — computed from every existing exam in the session.
+          Select exams, assign optional percentage weights, and generate a combined result. Total must be 100% when weights are used.
         </p>
       </div>
 
@@ -154,13 +222,11 @@ export default function CombineForm() {
         </div>
       )}
 
-      <div className="bg-white rounded-2xl border border-gray-200 p-6 max-w-2xl">
-        <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="bg-white rounded-2xl border border-gray-200 p-6 max-w-4xl">
+        <form onSubmit={handleSubmit} className="space-y-5">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">
-                Name *
-              </label>
+              <label className="block text-sm font-medium text-gray-600 mb-1">Name</label>
               <input
                 type="text"
                 name="examName"
@@ -177,9 +243,7 @@ export default function CombineForm() {
               )}
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">
-                Academic Session *
-              </label>
+              <label className="block text-sm font-medium text-gray-600 mb-1">Academic Session</label>
               <select
                 name="academicSession"
                 value={form.academicSession}
@@ -187,48 +251,85 @@ export default function CombineForm() {
                 required
                 className={inputClass}
               >
-                {(systemSettings?.academicSessions || [String(new Date().getFullYear())]).map(
-                  (s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  )
-                )}
+                {(systemSettings?.academicSessions || [String(new Date().getFullYear())]).map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
               </select>
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">
-              Attendance Weight (%)
-            </label>
-            <input
-              type="number"
-              name="combineAttendanceWeight"
-              value={form.combineAttendanceWeight}
-              onChange={handleChange}
-              min="0"
-              max="100"
-              className={inputClass}
-            />
-            <p className="text-[11px] text-gray-400 mt-1">
-              Final % = exam % × {100 - (Number(form.combineAttendanceWeight) || 0)}% +
-              attendance % × {Number(form.combineAttendanceWeight) || 0}%. Set 0 to use
-              exam marks only.
-            </p>
+            <div className="flex items-center justify-between mb-2">
+              <div>
+                <h2 className="text-sm font-bold text-slate-800">Existing Exams ({form.academicSession})</h2>
+                <p className="text-[11px] text-gray-400">Show actual exam marks and counted (weighted) marks in report card. Inputs are optional.</p>
+              </div>
+              <div className={`px-3 py-1.5 rounded-lg text-xs font-bold ${totalValid ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
+                Total: {totalAssigned}%
+              </div>
+            </div>
+
+            <div className="border border-gray-200 rounded-xl overflow-hidden">
+              <div className="grid grid-cols-[1fr_180px_140px] gap-3 px-4 py-2.5 bg-gray-50 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                <div>Exam</div>
+                <div>Attendance</div>
+                <div>Weight (%)</div>
+              </div>
+              {sessionExams.length === 0 ? (
+                <div className="px-4 py-6 text-sm text-gray-400 text-center">No existing exams found for this session.</div>
+              ) : (
+                sessionExams.map((exam) => {
+                  const att = attendanceByExam[exam._id];
+                  return (
+                    <div key={exam._id} className="grid grid-cols-[1fr_180px_140px] gap-3 px-4 py-3 border-t border-gray-100 items-center">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-800">{exam.examName}</p>
+                        <p className="text-[11px] text-gray-400">{exam.examCode}</p>
+                      </div>
+                      <div className="text-sm text-gray-600">
+                        {loadingAttendance ? "..." : att ? `${att.present}/${att.total} present (${att.percentage}%)` : "No attendance"}
+                      </div>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        value={weights[exam._id] ?? ""}
+                        onChange={(e) => setExamWeight(exam._id, e.target.value)}
+                        placeholder="Optional"
+                        className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-400"
+                      />
+                    </div>
+                  );
+                })
+              )}
+              <div className="grid grid-cols-[1fr_180px_140px] gap-3 px-4 py-3 border-t border-gray-200 bg-indigo-50/40 items-center">
+                <div>
+                  <p className="text-sm font-semibold text-slate-800">Attendance</p>
+                  <p className="text-[11px] text-gray-400">Combined attendance across selected exams</p>
+                </div>
+                <div className="text-sm text-gray-600">Used in final %</div>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  name="combineAttendanceWeight"
+                  value={form.combineAttendanceWeight}
+                  onChange={handleChange}
+                  placeholder="Optional"
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-400"
+                />
+              </div>
+            </div>
+            {!totalValid && (
+              <p className="text-xs text-red-600 mt-2">Total assigned percentage must be exactly 100% when you use weights.</p>
+            )}
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">
-              Remarks
-            </label>
-            <textarea
-              name="remarks"
-              value={form.remarks}
-              onChange={handleChange}
-              rows="2"
-              className={inputClass}
-            />
+            <label className="block text-sm font-medium text-gray-600 mb-1">Remarks</label>
+            <textarea name="remarks" value={form.remarks} onChange={handleChange} rows="2" className={inputClass} />
           </div>
 
           <label className="flex items-center gap-2 cursor-pointer">

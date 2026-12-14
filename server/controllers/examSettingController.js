@@ -1,5 +1,35 @@
 const ExamSetting = require("../models/ExamSetting");
 
+const normalizeCombinePayload = (body) => {
+  if (!body?.isCombined) return body;
+
+  const combineExamWeights = Array.isArray(body.combineExamWeights)
+    ? body.combineExamWeights
+        .map((w) => ({
+          exam: w.exam?._id || w.exam,
+          weight: Math.max(0, Math.min(100, Number(w.weight) || 0)),
+        }))
+        .filter((w) => w.exam)
+    : [];
+
+  const attendanceWeight = Math.max(0, Math.min(100, Number(body.combineAttendanceWeight) || 0));
+  const total = combineExamWeights.reduce((sum, w) => sum + (Number(w.weight) || 0), 0) + attendanceWeight;
+  const hasAnyWeight = combineExamWeights.some((w) => w.weight > 0) || attendanceWeight > 0;
+
+  if (hasAnyWeight && Math.abs(total - 100) > 0.01) {
+    const err = new Error(`Total assigned percentage must be 100%. Current total: ${Number(total.toFixed(2))}%.`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  return {
+    ...body,
+    combineAttendanceWeight: attendanceWeight,
+    combineExamWeights,
+    requiredFees: [],
+  };
+};
+
 // ==========================================
 // CREATE EXAM
 // ==========================================
@@ -30,7 +60,8 @@ const createExam = async (req, res) => {
 
         }
 
-        const exam = await ExamSetting.create({ ...req.body, academicSession });
+        const payload = normalizeCombinePayload({ ...req.body, academicSession });
+        const exam = await ExamSetting.create(payload);
 
         return res.status(201).json({
 
@@ -48,7 +79,7 @@ const createExam = async (req, res) => {
 
         console.log(error);
 
-        return res.status(500).json({
+        return res.status(error.statusCode || 500).json({
 
             success: false,
 
@@ -176,11 +207,13 @@ const updateExam = async (req, res) => {
 
     try {
 
+        const payload = normalizeCombinePayload(req.body);
+
         const exam = await ExamSetting.findByIdAndUpdate(
 
             req.params.id,
 
-            req.body,
+            payload,
 
             {
 
@@ -220,7 +253,7 @@ const updateExam = async (req, res) => {
 
         console.log(error);
 
-        return res.status(500).json({
+        return res.status(error.statusCode || 500).json({
 
             success: false,
 

@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import api from "../services/api";
 import GrandOpeningOverlay from "./GrandOpeningOverlay";
 import MaintenanceMode from "./MaintenanceMode";
@@ -13,8 +13,10 @@ function isPublicPath(pathname) {
 
 export default function SiteGate({ children }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const [status, setStatus] = useState({ loading: true, websiteEnabled: true, grandOpeningLaunchedAt: null });
   const [showCeremony, setShowCeremony] = useState(false);
+  const launchState = location.state?.grandOpeningLaunch === true;
 
   useEffect(() => {
     let mounted = true;
@@ -30,7 +32,8 @@ export default function SiteGate({ children }) {
         setStatus(next);
         if (next.websiteEnabled && next.grandOpeningLaunchedAt) {
           const seenKey = `grand_opening_seen_${next.grandOpeningLaunchedAt}`;
-          if (!localStorage.getItem(seenKey) && isPublicPath(window.location.pathname)) {
+          const forced = launchState && isPublicPath(window.location.pathname);
+          if ((forced || !localStorage.getItem(seenKey)) && isPublicPath(window.location.pathname)) {
             setShowCeremony(true);
           }
         } else {
@@ -47,13 +50,16 @@ export default function SiteGate({ children }) {
       mounted = false;
       window.removeEventListener("focus", onFocus);
     };
-  }, [location.pathname]);
+  }, [location.pathname, launchState]);
 
   const handleCeremonyComplete = () => {
     if (status.grandOpeningLaunchedAt) {
       localStorage.setItem(`grand_opening_seen_${status.grandOpeningLaunchedAt}`, "1");
     }
     setShowCeremony(false);
+    if (launchState) {
+      navigate(location.pathname, { replace: true, state: {} });
+    }
   };
 
   const publicPath = isPublicPath(location.pathname);

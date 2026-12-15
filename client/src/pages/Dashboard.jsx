@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, BookOpen, ClipboardList, Users, Wallet, ArrowRight,
   Clock, TrendingUp, GraduationCap, CheckSquare, Receipt, Landmark,
@@ -8,7 +8,6 @@ import {
 } from "lucide-react";
 import api from "../services/api";
 import { bdDate, bdDateLong } from "../utils/bdTime";
-import GrandOpeningOverlay from "../components/GrandOpeningOverlay";
 
 const fmtMoney = (n) => "৳ " + Number(n || 0).toLocaleString("en-BD");
 
@@ -44,7 +43,7 @@ const Dashboard = () => {
   const [siteStatus, setSiteStatus] = useState({ loading: true, websiteEnabled: true, grandOpeningLaunchedAt: null });
   const [siteBusy, setSiteBusy] = useState("");
   const [siteMsg, setSiteMsg] = useState("");
-  const [showCeremony, setShowCeremony] = useState(false);
+  const navigate = useNavigate();
 
   const teacher = useMemo(
     () => JSON.parse(localStorage.getItem("teacher") || "null"),
@@ -109,15 +108,17 @@ const Dashboard = () => {
   };
 
   const launchGrandOpening = async () => {
-    const ok = window.confirm("Launch the Grand Opening ceremony now? This will make the website live and show the cinematic opening to visitors.");
+    const ok = window.confirm("Launch the Grand Opening ceremony now? This will turn the website ON and open the public home page.");
     if (!ok) return;
     setSiteBusy("launch");
     setSiteMsg("");
     try {
       const res = await api.put("/settings/grand-opening");
-      setSiteStatus({ loading: false, websiteEnabled: true, grandOpeningLaunchedAt: res.data.grandOpeningLaunchedAt || new Date().toISOString() });
-      setSiteMsg("Grand opening launched. Website is live.");
-      setShowCeremony(true);
+      const launchedAt = res.data?.grandOpeningLaunchedAt || new Date().toISOString();
+      setSiteStatus({ loading: false, websiteEnabled: true, grandOpeningLaunchedAt: launchedAt });
+      // Mark seen for this admin browser so the ceremony doesn't replay on top of itself after redirect.
+      localStorage.setItem(`grand_opening_seen_${launchedAt}`, "1");
+      navigate("/", { state: { grandOpeningLaunch: true, launchedAt } });
     } catch (err) {
       setSiteMsg(err?.response?.data?.message || "Failed to launch grand opening.");
     } finally {
@@ -135,9 +136,6 @@ const Dashboard = () => {
 
   return (
     <div className="space-y-6">
-      {showCeremony && (
-        <GrandOpeningOverlay onComplete={() => setShowCeremony(false)} />
-      )}
 
       {role === "admin" && (
         <div className="relative overflow-hidden rounded-2xl border border-amber-200/60 bg-gradient-to-br from-[#0f172a] via-[#1e1b4b] to-[#312e81] p-5 md:p-6 shadow-xl">

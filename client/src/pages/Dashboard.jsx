@@ -4,10 +4,11 @@ import {
   LayoutDashboard, BookOpen, ClipboardList, Users, Wallet, ArrowRight,
   Clock, TrendingUp, GraduationCap, CheckSquare, Receipt, Landmark,
   CalendarDays, FileText, AlertCircle, RefreshCw, Banknote, CircleDollarSign,
-  BadgePercent, Sparkles,
+  BadgePercent, Sparkles, Rocket, Globe, ShieldCheck, Wrench,
 } from "lucide-react";
 import api from "../services/api";
 import { bdDate, bdDateLong } from "../utils/bdTime";
+import GrandOpeningOverlay from "../components/GrandOpeningOverlay";
 
 const fmtMoney = (n) => "৳ " + Number(n || 0).toLocaleString("en-BD");
 
@@ -40,6 +41,10 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [siteStatus, setSiteStatus] = useState({ loading: true, websiteEnabled: true, grandOpeningLaunchedAt: null });
+  const [siteBusy, setSiteBusy] = useState("");
+  const [siteMsg, setSiteMsg] = useState("");
+  const [showCeremony, setShowCeremony] = useState(false);
 
   const teacher = useMemo(
     () => JSON.parse(localStorage.getItem("teacher") || "null"),
@@ -65,9 +70,60 @@ const Dashboard = () => {
   };
 
   useEffect(() => {
-    load();
+    const t = setTimeout(() => { void load(); }, 0);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (role !== "admin") return;
+    let mounted = true;
+    api.get("/settings/public-status")
+      .then((res) => {
+        if (!mounted) return;
+        setSiteStatus({
+          loading: false,
+          websiteEnabled: res.data?.websiteEnabled !== false,
+          grandOpeningLaunchedAt: res.data?.grandOpeningLaunchedAt || null,
+        });
+      })
+      .catch(() => mounted && setSiteStatus((s) => ({ ...s, loading: false })));
+    return () => { mounted = false; };
+  }, [role]);
+
+  const toggleWebsite = async () => {
+    const next = !siteStatus.websiteEnabled;
+    const ok = window.confirm(next ? "Turn the public website ON?" : "Turn the public website OFF? Visitors will see Maintenance Mode (staff login stays available).");
+    if (!ok) return;
+    setSiteBusy("toggle");
+    setSiteMsg("");
+    try {
+      const res = await api.put("/settings/website-status", { websiteEnabled: next });
+      setSiteStatus((s) => ({ ...s, websiteEnabled: res.data.websiteEnabled !== false, grandOpeningLaunchedAt: res.data.grandOpeningLaunchedAt || s.grandOpeningLaunchedAt }));
+      setSiteMsg(next ? "Website is now live." : "Maintenance mode is active.");
+    } catch (err) {
+      setSiteMsg(err?.response?.data?.message || "Failed to update website status.");
+    } finally {
+      setSiteBusy("");
+    }
+  };
+
+  const launchGrandOpening = async () => {
+    const ok = window.confirm("Launch the Grand Opening ceremony now? This will make the website live and show the cinematic opening to visitors.");
+    if (!ok) return;
+    setSiteBusy("launch");
+    setSiteMsg("");
+    try {
+      const res = await api.put("/settings/grand-opening");
+      setSiteStatus({ loading: false, websiteEnabled: true, grandOpeningLaunchedAt: res.data.grandOpeningLaunchedAt || new Date().toISOString() });
+      setSiteMsg("Grand opening launched. Website is live.");
+      setShowCeremony(true);
+    } catch (err) {
+      setSiteMsg(err?.response?.data?.message || "Failed to launch grand opening.");
+    } finally {
+      setSiteBusy("");
+    }
+  };
 
   const refresh = async () => {
     setRefreshing(true);
@@ -79,6 +135,68 @@ const Dashboard = () => {
 
   return (
     <div className="space-y-6">
+      {showCeremony && (
+        <GrandOpeningOverlay onComplete={() => setShowCeremony(false)} />
+      )}
+
+      {role === "admin" && (
+        <div className="relative overflow-hidden rounded-2xl border border-amber-200/60 bg-gradient-to-br from-[#0f172a] via-[#1e1b4b] to-[#312e81] p-5 md:p-6 shadow-xl">
+          <div className="absolute inset-0 opacity-30 bg-[radial-gradient(circle_at_top_right,rgba(251,191,36,0.5),transparent_35%),radial-gradient(circle_at_bottom_left,rgba(99,102,241,0.5),transparent_35%)]" />
+          <div className="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-amber-400/10 blur-2xl" />
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div className="max-w-2xl">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/10 border border-amber-300/20 text-amber-200 text-[11px] font-semibold tracking-[0.2em] uppercase">
+                <Sparkles className="w-3.5 h-3.5" /> Website Control Center
+              </div>
+              <h2 className="mt-3 text-xl md:text-2xl font-bold text-white">Grand Opening & Website Control</h2>
+              <p className="mt-1.5 text-sm text-indigo-100/80">
+                Launch the school website with a cinematic ceremony, or switch maintenance mode on/off. Staff login remains accessible during maintenance.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
+                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${siteStatus.websiteEnabled ? "bg-emerald-500/15 text-emerald-200 border-emerald-400/20" : "bg-rose-500/15 text-rose-200 border-rose-400/20"}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${siteStatus.websiteEnabled ? "bg-emerald-300" : "bg-rose-300"}`} />
+                  {siteStatus.loading ? "Checking status..." : siteStatus.websiteEnabled ? "Website is LIVE" : "Maintenance Mode ON"}
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-indigo-100/80">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Staff login always available
+                </span>
+                {siteStatus.grandOpeningLaunchedAt && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-400/10 border border-amber-300/20 text-amber-100">
+                    <Rocket className="w-3.5 h-3.5" />
+                    Launched
+                  </span>
+                )}
+              </div>
+              {siteMsg && <p className="mt-3 text-sm text-amber-100/90">{siteMsg}</p>}
+            </div>
+
+            <div className="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0">
+              <button
+                onClick={launchGrandOpening}
+                disabled={siteBusy === "launch" || siteStatus.loading}
+                className="group relative inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-amber-400 via-amber-300 to-yellow-400 text-slate-900 font-bold text-sm shadow-lg shadow-amber-900/30 hover:scale-[1.01] active:scale-[0.99] transition disabled:opacity-60"
+              >
+                <Rocket className={`w-4 h-4 ${siteBusy === "launch" ? "animate-bounce" : ""}`} />
+                {siteBusy === "launch" ? "Launching..." : "Grand Opening"}
+              </button>
+              <button
+                onClick={toggleWebsite}
+                disabled={siteBusy === "toggle" || siteStatus.loading}
+                className={`inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-semibold text-sm border transition disabled:opacity-60 ${
+                  siteStatus.websiteEnabled
+                    ? "bg-white/5 hover:bg-rose-500/15 text-rose-100 border-rose-300/20"
+                    : "bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-100 border-emerald-300/20"
+                }`}
+              >
+                {siteStatus.websiteEnabled ? <Wrench className="w-4 h-4" /> : <Globe className="w-4 h-4" />}
+                {siteBusy === "toggle" ? "Updating..." : siteStatus.websiteEnabled ? "Turn Website OFF" : "Turn Website ON"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Welcome Banner */}
       <div className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${theme.gradient} p-6 md:p-8`}>
         <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/2" />

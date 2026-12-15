@@ -1,4 +1,4 @@
-﻿import { useEffect } from "react";
+import { useEffect } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -14,6 +14,7 @@ import EventsPage from "./pages/public/EventsPage";
 import AllGallery from "./pages/public/AllGallery";
 import StudentLogin from "./pages/student/StudentLogin";
 import StudentPortal from "./pages/student/StudentPortal";
+import SiteGate from "./components/SiteGate";
 
 import Dashboard from "./pages/Dashboard";
 
@@ -79,7 +80,7 @@ function App() {
 
   return (
     <BrowserRouter>
-
+      <SiteGate>
       <Routes>
 
         {/* Public Website */}
@@ -650,7 +651,7 @@ function App() {
 
 
       </Routes>
-
+      </SiteGate>
     </BrowserRouter>
   );
 }

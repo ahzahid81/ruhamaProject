@@ -13,13 +13,19 @@ const {
   updateSettingItem,
   deleteSettingItem,
   updateCurrentSession,
+  getPublicStatus,
+  updateWebsiteStatus,
+  launchGrandOpening,
 } = require("../controllers/settingsController");
 
 router.get("/", getSettings);
+router.get("/public-status", getPublicStatus);
 
 router.put("/", protect, authorizeRoles("admin"), updateSettings);
 
 router.put("/current-session", protect, authorizeRoles("admin"), updateCurrentSession);
+router.put("/website-status", protect, authorizeRoles("admin"), updateWebsiteStatus);
+router.put("/grand-opening", protect, authorizeRoles("admin"), launchGrandOpening);
 
 router.post("/:key", protect, authorizeRoles("admin"), addSettingItem);
 

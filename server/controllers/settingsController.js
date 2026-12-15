@@ -29,6 +29,8 @@ exports.updateSettings = async (req, res) => {
       "academicSessions",
       "currentSession",
       "paymentMethodAccounts",
+      "websiteEnabled",
+      "grandOpeningLaunchedAt",
     ];
     const update = {};
     for (const key of allowed) {
@@ -167,6 +169,54 @@ exports.updateCurrentSession = async (req, res) => {
     settings.currentSession = value;
     await settings.save();
     res.json(settings);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// GET /api/settings/public-status
+exports.getPublicStatus = async (req, res) => {
+  try {
+    const settings = await Settings.getSettings();
+    res.json({
+      websiteEnabled: settings.websiteEnabled !== false,
+      grandOpeningLaunchedAt: settings.grandOpeningLaunchedAt || null,
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// PUT /api/settings/website-status
+exports.updateWebsiteStatus = async (req, res) => {
+  try {
+    const { websiteEnabled } = req.body;
+    if (typeof websiteEnabled !== "boolean") {
+      return res.status(400).json({ message: "websiteEnabled must be boolean" });
+    }
+    const settings = await Settings.getSettings();
+    settings.websiteEnabled = websiteEnabled;
+    await settings.save();
+    res.json({
+      websiteEnabled: settings.websiteEnabled,
+      grandOpeningLaunchedAt: settings.grandOpeningLaunchedAt || null,
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// PUT /api/settings/grand-opening
+exports.launchGrandOpening = async (req, res) => {
+  try {
+    const settings = await Settings.getSettings();
+    settings.grandOpeningLaunchedAt = new Date();
+    settings.websiteEnabled = true;
+    await settings.save();
+    res.json({
+      websiteEnabled: settings.websiteEnabled,
+      grandOpeningLaunchedAt: settings.grandOpeningLaunchedAt,
+    });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

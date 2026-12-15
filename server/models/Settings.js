@@ -22,6 +22,8 @@ const settingsSchema = new mongoose.Schema(
       default: () => String(new Date().getFullYear()),
     },
     paymentMethodAccounts: { type: Object, default: {} },
+    websiteEnabled: { type: Boolean, default: true },
+    grandOpeningLaunchedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
@@ -65,6 +67,8 @@ const DEFAULT_SETTINGS = {
   })(),
   currentSession: String(new Date().getFullYear()),
   paymentMethodAccounts: {},
+  websiteEnabled: true,
+  grandOpeningLaunchedAt: null,
 };
 
 const LEGACY_EXAM_NAMES = [

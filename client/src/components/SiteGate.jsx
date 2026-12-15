@@ -1,0 +1,81 @@
+﻿import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
+import api from "../services/api";
+import GrandOpeningOverlay from "./GrandOpeningOverlay";
+import MaintenanceMode from "./MaintenanceMode";
+
+const PUBLIC_PATHS = ["/", "/events", "/gallery"];
+
+function isPublicPath(pathname) {
+  if (pathname === "/") return true;
+  return PUBLIC_PATHS.some((p) => p !== "/" && (pathname === p || pathname.startsWith(p + "/")));
+}
+
+export default function SiteGate({ children }) {
+  const location = useLocation();
+  const [status, setStatus] = useState({ loading: true, websiteEnabled: true, grandOpeningLaunchedAt: null });
+  const [showCeremony, setShowCeremony] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      try {
+        const res = await api.get("/settings/public-status");
+        if (!mounted) return;
+        const next = {
+          loading: false,
+          websiteEnabled: res.data?.websiteEnabled !== false,
+          grandOpeningLaunchedAt: res.data?.grandOpeningLaunchedAt || null,
+        };
+        setStatus(next);
+        if (next.websiteEnabled && next.grandOpeningLaunchedAt) {
+          const seenKey = `grand_opening_seen_${next.grandOpeningLaunchedAt}`;
+          if (!localStorage.getItem(seenKey) && isPublicPath(window.location.pathname)) {
+            setShowCeremony(true);
+          }
+        } else {
+          setShowCeremony(false);
+        }
+      } catch {
+        if (mounted) setStatus({ loading: false, websiteEnabled: true, grandOpeningLaunchedAt: null });
+      }
+    };
+    load();
+    const onFocus = () => load();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      mounted = false;
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [location.pathname]);
+
+  const handleCeremonyComplete = () => {
+    if (status.grandOpeningLaunchedAt) {
+      localStorage.setItem(`grand_opening_seen_${status.grandOpeningLaunchedAt}`, "1");
+    }
+    setShowCeremony(false);
+  };
+
+  const publicPath = isPublicPath(location.pathname);
+
+  if (status.loading && publicPath) {
+    return (
+      <div className="min-h-screen bg-[#070b16] flex items-center justify-center">
+        <div className="w-10 h-10 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!status.websiteEnabled && publicPath) {
+    return <MaintenanceMode />;
+  }
+
+  return (
+    <>
+      {children}
+      {showCeremony && status.websiteEnabled && publicPath && (
+        <GrandOpeningOverlay onComplete={handleCeremonyComplete} />
+      )}
+    </>
+  );
+}

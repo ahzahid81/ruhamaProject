@@ -117,7 +117,7 @@ const ReportCard = ({ data, id }) => {
               <p className="text-[10px] text-indigo-200 mt-0.5">Student Profile</p>
             </div>
 
-            <div className="mt-2 flex-1 divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden">
+            <div className="mt-0.5 flex-1 divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden">
               {[
                 { label: "Class", value: student.className },
                 { label: "Section", value: student.section },
@@ -131,7 +131,7 @@ const ReportCard = ({ data, id }) => {
               ))}
             </div>
 
-            <div className="mt-2 flex items-center gap-2">
+            <div className="mt-0.5 flex items-center gap-2">
               {isHifz && (
                 <span className="px-2.5 py-1 rounded-full bg-teal-100 text-teal-700 text-[10px] font-black uppercase tracking-wider">
                   Hifz Student
@@ -172,7 +172,7 @@ const ReportCard = ({ data, id }) => {
         </div>
 
         {/* MARKS TABLE */}
-        <div className="relative mt-2 flex-1 min-h-0 rounded-xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
+        <div className="relative mt-0.5 flex-1 min-h-0 rounded-xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
           <div className="flex-shrink-0 bg-gradient-to-r from-[#07153B] to-[#12308F] text-white px-3 py-1.5 flex items-center justify-between">
             <h2 className="text-sm font-bold tracking-wide">Marks Sheet</h2>
             <span className="text-[10px] text-indigo-200 font-medium">{entries.length} Subjects</span>
@@ -307,7 +307,7 @@ const ReportCard = ({ data, id }) => {
         </div>
 
         {/* FINAL RESULT SUMMARY */}
-        <div className="relative mt-2 flex-shrink-0 grid grid-cols-4 gap-2">
+        <div className="relative mt-0.5 flex-shrink-0 grid grid-cols-4 gap-2">
           {[
             { label: "GPA", value: isAbsent ? "—" : isFail ? "0.00" : result.gpa.toFixed(2), color: isFail ? "text-red-600" : isAbsent ? "text-amber-600" : "text-indigo-700" },
             { label: "Grade", value: result.grade || "—", color: isFail ? "text-red-600" : isAbsent ? "text-amber-600" : "text-emerald-600" },
@@ -322,7 +322,7 @@ const ReportCard = ({ data, id }) => {
         </div>
 
         {/* QR + VERIFICATION + SEAL */}
-        <div className="relative mt-10 flex-shrink-0 grid grid-cols-3 gap-4 items-center">
+        <div className="relative mt-2 flex-shrink-0 grid grid-cols-3 gap-4 items-center">
           <div className="border rounded-xl p-1.5 text-center bg-slate-50">
             <div className="flex justify-center">
               <QRCodeSVG
@@ -350,7 +350,7 @@ const ReportCard = ({ data, id }) => {
         </div>
 
         {/* SIGNATURES */}
-        <div className="relative mt-20 grid grid-cols-2 gap-12">
+        <div className="relative mt-0.5 grid grid-cols-2 gap-12">
           <SignatureBlock image={signatureController} title="Exam Controller" />
           <SignatureBlock image={signaturePrincipal} title="Principal" />
         </div>

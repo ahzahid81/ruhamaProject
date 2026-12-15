@@ -1,4 +1,5 @@
 ﻿import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Sparkles, Star, Rocket } from "lucide-react";
 
 export default function GrandOpeningOverlay({ onComplete }) {
@@ -35,8 +36,8 @@ export default function GrandOpeningOverlay({ onComplete }) {
     []
   );
 
-  return (
-    <div className="fixed inset-0 z-[100] overflow-hidden bg-[#050816] text-white flex items-center justify-center">
+  const overlay = (
+    <div className="fixed inset-0 z-[9999] overflow-hidden bg-[#050816] text-white flex items-center justify-center" style={{ width: "100vw", height: "100dvh" }}>
       <style>{`
         @keyframes go-float { 0%,100%{transform:translateY(0) scale(1);opacity:.35} 50%{transform:translateY(-24px) scale(1.25);opacity:.9} }
         @keyframes go-rise { 0%{transform:translateY(30vh) scale(.6);opacity:0} 15%{opacity:1} 100%{transform:translateY(-110vh) scale(1);opacity:0} }
@@ -162,4 +163,6 @@ export default function GrandOpeningOverlay({ onComplete }) {
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(overlay, document.body) : overlay;
 }

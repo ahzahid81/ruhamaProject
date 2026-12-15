@@ -51,6 +51,7 @@ export default function CombineForm() {
         if (examId) map[String(examId)] = w.weight === 0 ? "" : String(w.weight);
       });
       setWeights(map);
+      setExamOrder((sourceExam.combineExamWeights || []).map((w) => String(w.exam?._id || w.exam)).filter(Boolean));
       setForm({
         examName: sourceExam.examName,
         examCode: sourceExam.examCode || slugCode(sourceExam.examName),
@@ -71,10 +72,12 @@ export default function CombineForm() {
     }
   }
 
-  const sessionExams = useMemo(
-    () => exams.filter((e) => !e.isCombined && String(e.academicSession) === String(form.academicSession)),
-    [exams, form.academicSession]
-  );
+  const [examOrder, setExamOrder] = useState([]);
+  const sessionExams = useMemo(() => {
+    const list = exams.filter((e) => !e.isCombined && String(e.academicSession) === String(form.academicSession));
+    const pos = new Map(examOrder.map((id, i) => [String(id), i]));
+    return [...list].sort((a,b) => (pos.has(String(a._id)) ? pos.get(String(a._id)) : 9999) - (pos.has(String(b._id)) ? pos.get(String(b._id)) : 9999) || String(a.examName||'').localeCompare(String(b.examName||'')));
+  }, [exams, form.academicSession, examOrder]);
 
   useEffect(() => {
     let cancelled = false;
@@ -133,6 +136,14 @@ export default function CombineForm() {
 
   const setExamWeight = (examId, value) => {
     setWeights((prev) => ({ ...prev, [examId]: value }));
+  };
+
+  const moveExam = (idx, dir) => {
+    const arr = sessionExams.map((e) => String(e._id));
+    const j = idx + dir;
+    if (j < 0 || j >= arr.length) return;
+    [arr[idx], arr[j]] = [arr[j], arr[idx]];
+    setExamOrder(arr);
   };
 
   const parseWeight = (v) => {
@@ -270,7 +281,8 @@ export default function CombineForm() {
             </div>
 
             <div className="border border-gray-200 rounded-xl overflow-hidden">
-              <div className="grid grid-cols-[1fr_180px_140px] gap-3 px-4 py-2.5 bg-gray-50 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+              <div className="grid grid-cols-[52px_1fr_180px_140px] gap-3 px-4 py-2.5 bg-gray-50 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                <div>Order</div>
                 <div>Exam</div>
                 <div>Attendance</div>
                 <div>Weight (%)</div>
@@ -278,10 +290,16 @@ export default function CombineForm() {
               {sessionExams.length === 0 ? (
                 <div className="px-4 py-6 text-sm text-gray-400 text-center">No existing exams found for this session.</div>
               ) : (
-                sessionExams.map((exam) => {
+                sessionExams.map((exam, idx) => {
                   const att = attendanceByExam[exam._id];
                   return (
-                    <div key={exam._id} className="grid grid-cols-[1fr_180px_140px] gap-3 px-4 py-3 border-t border-gray-100 items-center">
+                    <div key={exam._id} className="grid grid-cols-[52px_1fr_180px_140px] gap-3 px-4 py-3 border-t border-gray-100 items-center">
+                      <div className="flex items-center gap-1">
+                        <button type="button" onClick={() => moveExam(idx, -1)} disabled={idx===0} title="Move up"
+                          className="w-7 h-6 rounded-md bg-white border border-gray-200 text-gray-500 hover:bg-gray-100 disabled:opacity-30 text-[10px] font-bold">▲</button>
+                        <button type="button" onClick={() => moveExam(idx, 1)} disabled={idx===sessionExams.length-1} title="Move down"
+                          className="w-7 h-6 rounded-md bg-white border border-gray-200 text-gray-500 hover:bg-gray-100 disabled:opacity-30 text-[10px] font-bold">▼</button>
+                      </div>
                       <div>
                         <p className="text-sm font-semibold text-slate-800">{exam.examName}</p>
                         <p className="text-[11px] text-gray-400">{exam.examCode}</p>
@@ -303,7 +321,8 @@ export default function CombineForm() {
                   );
                 })
               )}
-              <div className="grid grid-cols-[1fr_180px_140px] gap-3 px-4 py-3 border-t border-gray-200 bg-indigo-50/40 items-center">
+              <div className="grid grid-cols-[52px_1fr_180px_140px] gap-3 px-4 py-3 border-t border-gray-200 bg-indigo-50/40 items-center">
+                <div className="text-[11px] text-gray-400">—</div>
                 <div>
                   <p className="text-sm font-semibold text-slate-800">Attendance</p>
                   <p className="text-[11px] text-gray-400">Combined attendance across selected exams</p>

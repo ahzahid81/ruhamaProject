@@ -53,7 +53,7 @@ const ReportCard = ({ data, id }) => {
       className="report-card bg-white shadow-xl mx-auto overflow-hidden w-full max-w-[210mm] flex flex-col print:shadow-none print:border-none"
     >
       {/* HEADER */}
-      <div className="relative bg-gradient-to-r from-[#07153B] via-[#12308F] to-[#07153B] text-white px-6 py-4 flex justify-center items-center overflow-hidden">
+      <div className="relative bg-gradient-to-r from-[#07153B] via-[#12308F] to-[#07153B] text-white px-6 py-3 print:py-2 flex justify-center items-center overflow-hidden">
         <div className="pointer-events-none select-none absolute -top-14 -left-14 w-44 h-44 bg-white/5 rounded-full" />
         <div className="pointer-events-none select-none absolute -bottom-16 -right-14 w-52 h-52 bg-white/5 rounded-full" />
         <div className="pointer-events-none select-none absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-[3px] bg-gradient-to-r from-transparent via-yellow-400 to-transparent" />
@@ -70,7 +70,7 @@ const ReportCard = ({ data, id }) => {
       </div>
 
       {/* BODY */}
-      <div className="flex-1 px-6 py-3 relative flex flex-col min-h-0">
+      <div className="flex-1 px-5 py-2 print:px-3 print:py-1 relative flex flex-col min-h-0 overflow-hidden">
         {/* Watermark Logo */}
         <img
           src={logo}
@@ -89,7 +89,7 @@ const ReportCard = ({ data, id }) => {
         </p>
 
         {/* PHOTO (LEFT) | INFO (MIDDLE) | GRADING SYSTEM (RIGHT) */}
-        <div className="relative flex-shrink-0 grid grid-cols-12 gap-4 items-stretch">
+        <div className="relative flex-shrink-0 grid grid-cols-12 gap-3 items-stretch">
           {/* Photo */}
           <div className="col-span-3 flex flex-col">
             <div className="flex-1 border border-slate-200 rounded-xl p-1.5 bg-white shadow-sm flex flex-col">
@@ -172,7 +172,7 @@ const ReportCard = ({ data, id }) => {
         </div>
 
         {/* MARKS TABLE */}
-        <div className="relative mt-0.5 flex-1 min-h-0 rounded-xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
+        <div className="relative mt-0.5 flex-1 min-h-0 rounded-xl border border-slate-200 overflow-hidden shadow-sm flex flex-col print:mt-0">
           <div className="flex-shrink-0 bg-gradient-to-r from-[#07153B] to-[#12308F] text-white px-3 py-1.5 flex items-center justify-between">
             <h2 className="text-sm font-bold tracking-wide">Marks Sheet</h2>
             <span className="text-[10px] text-indigo-200 font-medium">{entries.length} Subjects</span>
@@ -212,20 +212,20 @@ const ReportCard = ({ data, id }) => {
                             const p = (e.parts || []).find((x) => String(x.examId) === String(c._id));
                             return (
                               <Fragment key={c._id}>
-                                <td className="px-1 py-1 text-center border border-slate-200 font-semibold">{p ? (p.notApplicable ? "-" : Math.round(Number(p.countedMarks||0))) : "-"}</td>
-                                <td className="px-1 py-1 text-center border border-slate-200 text-slate-500">{p ? (p.notApplicable ? "N/A" : p.obtainedMarks) : "-"}</td>
+                                <td className="px-1 py-0.5 print:py-[2px] text-center border border-slate-200 font-semibold">{p ? (p.notApplicable ? "-" : Math.round(Number(p.countedMarks||0))) : "-"}</td>
+                                <td className="px-1 py-0.5 print:py-[2px] text-center border border-slate-200 text-slate-500">{p ? (p.notApplicable ? "N/A" : p.obtainedMarks) : "-"}</td>
                               </Fragment>
                             );
                           })}
-                          <td className="px-2 py-1 text-center border border-slate-200 font-bold" rowSpan={2}>{Math.round(Number(e.weightedMarks ?? 0))}</td>
-                          <td className="px-2 py-1 text-center border border-slate-200 font-bold" rowSpan={2}>{Number(e.gradePoint || 0).toFixed(2)}</td>
-                          <td className="px-2 py-1 text-center border border-slate-200 font-bold" rowSpan={2}>{e.grade || "-"}</td>
+                          <td className="px-2 py-0.5 print:py-[2px] text-center border border-slate-200 font-bold" rowSpan={2}>{Math.round(Number(e.weightedMarks ?? 0))}</td>
+                          <td className="px-2 py-0.5 print:py-[2px] text-center border border-slate-200 font-bold" rowSpan={2}>{Number(e.gradePoint || 0).toFixed(2)}</td>
+                          <td className="px-2 py-0.5 print:py-[2px] text-center border border-slate-200 font-bold" rowSpan={2}>{e.grade || "-"}</td>
                         </tr>
                         <tr className="bg-white/70">
                           {(result.examColumns || []).map((c) => {
                             const p = (e.parts || []).find((x) => String(x.examId) === String(c._id));
                             return (
-                              <td key={c._id} colSpan={2} className="px-1 py-0.5 text-center border border-slate-200 text-[9px] text-slate-400">
+                              <td key={c._id} colSpan={2} className="px-1 py-[1px] text-center border border-slate-200 text-[8px] text-slate-400">
                                 {p ? `Actual ${p.fullMarks}` : ""}
                               </td>
                             );
@@ -236,9 +236,9 @@ const ReportCard = ({ data, id }) => {
                   })}
                   {result.attendance?.weight > 0 && (
                     <tr className="bg-amber-50">
-                      <td className="px-2 py-1 font-bold border border-slate-200 text-amber-700">Attendance</td>
+                      <td className="px-2 py-0.5 print:py-[2px] font-bold border border-slate-200 text-amber-700">Attendance</td>
                       {(result.examColumns || []).map((c) => <td key={c._id} colSpan={2} className="px-1 py-1 text-center border border-slate-200 text-slate-400">-</td>)}
-                      <td className="px-2 py-1 text-center border border-slate-200 font-bold">{Math.round((Number(result.attendance.percentage) * Number(result.attendance.weight)) / 100)}</td>
+                      <td className="px-2 py-0.5 print:py-[2px] text-center border border-slate-200 font-bold">{Math.round((Number(result.attendance.percentage) * Number(result.attendance.weight)) / 100)}</td>
                       <td className="px-2 py-1 text-center border border-slate-200 text-[9px] text-slate-500" colSpan={2}>{result.attendance.presentDays}/{result.attendance.markedDays} days ({Math.round(Number(result.attendance.percentage))}%)</td>
                     </tr>
                   )}
@@ -246,10 +246,10 @@ const ReportCard = ({ data, id }) => {
                 <tfoot>
                   <tr className="bg-[#07153B] text-white font-bold">
                     <td className="px-2 py-1.5 border border-slate-300">Total</td>
-                    {(result.examColumns || []).map((c) => <td key={c._id} colSpan={2} className="px-1 py-1.5 text-center border border-slate-300">{c.weight}%</td>)}
-                    <td className="px-2 py-1.5 text-center border border-slate-300">{Math.round(Number(result.totalObtained || 0))}</td>
-                    <td className="px-2 py-1.5 text-center border border-slate-300">{isAbsent ? "-" : Number(result.gpa || 0).toFixed(2)}</td>
-                    <td className="px-2 py-1.5 text-center border border-slate-300">{result.grade || "-"}</td>
+                    {(result.examColumns || []).map((c) => <td key={c._id} colSpan={2} className="px-1 py-1 text-center border border-slate-300">{c.weight}%</td>)}
+                    <td className="px-2 py-1 text-center border border-slate-300">{Math.round(Number(result.totalObtained || 0))}</td>
+                    <td className="px-2 py-1 text-center border border-slate-300">{isAbsent ? "-" : Number(result.gpa || 0).toFixed(2)}</td>
+                    <td className="px-2 py-1 text-center border border-slate-300">{result.grade || "-"}</td>
                   </tr>
                 </tfoot>
               </table>
@@ -322,35 +322,58 @@ const ReportCard = ({ data, id }) => {
         </div>
 
         {/* QR + VERIFICATION + SEAL */}
-        <div className="relative mt-2 flex-shrink-0 grid grid-cols-3 gap-4 items-center">
-          <div className="border rounded-xl p-1.5 text-center bg-slate-50">
+        <div className="relative mt-1 flex-shrink-0 grid grid-cols-3 gap-3 items-center">
+          <div className="border rounded-xl p-1 text-center bg-slate-50">
             <div className="flex justify-center">
               <QRCodeSVG
-                value={`Ruhama United School\n${student.studentId}\n${student.name}\n${entries.map((e) => `${e.subjectName}:${e.status === "Absent" ? "—" : e.obtainedMarks}/${e.fullMarks}`).join("\n")}\nTotal: ${result.totalObtained}/${result.totalFullMarks}\nGPA: ${isAbsent ? "—" : isFail ? "0.00" : result.gpa.toFixed(2)}\nRemarks: ${isAbsent ? "Absent" : isFail ? "Fail" : getRemark(result.percentage)}`}
-                size={100}
+                value={JSON.stringify({
+                  school: "Ruhama United School",
+                  type: "Result Card",
+                  exam: exam?.examName || "",
+                  session: exam?.academicSession || "",
+                  className: student.className || "",
+                  section: student.section || "",
+                  studentId: student.studentId || "",
+                  name: student.name || "",
+                  subjects: (entries || []).filter((e)=>e.subjectName!=="Attendance").map((e) => ({
+                    name: e.subjectName,
+                    total: Math.round(Number(e.weightedMarks ?? 0)),
+                    gpa: Number(e.gradePoint || 0),
+                    grade: e.grade || "",
+                    parts: (e.parts || []).map((p) => ({ exam: p.examName, actual: p.notApplicable ? "N/A" : Math.round(Number(p.obtainedMarks||0)), counted: p.notApplicable ? "-" : Math.round(Number(p.countedMarks||0)) }))
+                  })),
+                  attendance: result.attendance?.weight > 0 ? { present: result.attendance.presentDays, total: result.attendance.markedDays, percentage: Math.round(Number(result.attendance.percentage||0)), weight: result.attendance.weight } : null,
+                  total: Math.round(Number(result.totalObtained || 0)),
+                  percentage: Math.round(Number(result.percentage || 0)),
+                  gpa: isAbsent ? 0 : Number(result.gpa || 0),
+                  grade: result.grade || "",
+                  status: result.status || ""
+                })}
+                size={78}
                 includeMargin
+                level="M"
               />
             </div>
-            <p className="mt-0.5 text-[9px] text-slate-500 font-medium">🔍 Scan for Verification</p>
+            <p className="mt-0.5 text-[8px] text-slate-500 font-medium">Scan for Verification</p>
           </div>
 
           <div className="flex flex-col justify-center items-center text-center">
-            <p className={`text-4xl font-black ${isFail ? "text-red-500" : isAbsent ? "text-amber-500" : "text-emerald-500"}`}>
-              {isFail ? "❌" : isAbsent ? "⛔" : "✅"}
+            <p className={`text-3xl font-black ${isFail ? "text-red-500" : isAbsent ? "text-amber-500" : "text-emerald-500"}`}>
+              {isFail ? "X" : isAbsent ? "!" : "OK"}
             </p>
-            <p className={`text-lg font-black tracking-wide ${isFail ? "text-red-600" : isAbsent ? "text-amber-600" : "text-emerald-600"}`}>
+            <p className={`text-base font-black tracking-wide ${isFail ? "text-red-600" : isAbsent ? "text-amber-600" : "text-emerald-600"}`}>
               {isFail ? "FAILED" : isAbsent ? "ABSENT" : "PASSED"}
             </p>
             <p className="text-[10px] text-slate-500">Final Result</p>
           </div>
 
-          <div className="border-2 border-dashed rounded-full w-40 h-40 mx-auto flex flex-col items-center justify-center text-center">
-            <p className="text-[10px] font-bold text-slate-400">Official Seal</p>
+          <div className="border-2 border-dashed rounded-full w-24 h-24 mx-auto flex flex-col items-center justify-center text-center">
+            <p className="text-[9px] font-bold text-slate-400">Official Seal</p>
           </div>
         </div>
 
         {/* SIGNATURES */}
-        <div className="relative mt-0.5 grid grid-cols-2 gap-12">
+        <div className="relative mt-2 print:mt-1 grid grid-cols-2 gap-12">
           <SignatureBlock image={signatureController} title="Exam Controller" />
           <SignatureBlock image={signaturePrincipal} title="Principal" />
         </div>

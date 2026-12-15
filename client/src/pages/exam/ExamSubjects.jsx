@@ -157,6 +157,12 @@ export default function ExamSubjects() {
                 <div className="space-y-2 mb-4">
               {subjectRows.map((row, i) => (
                 <div key={i} className="grid grid-cols-12 gap-2 items-center bg-gray-50/50 rounded-xl p-2 border border-gray-100">
+                  <div className="col-span-1 flex flex-col items-center gap-1">
+                    <button type="button" disabled={i===0} title="Move up" onClick={() => { const rows=[...subjectRows]; [rows[i-1],rows[i]]=[rows[i],rows[i-1]]; writeRows(rows); }}
+                      className="w-7 h-6 rounded-md bg-white border border-gray-200 text-gray-500 hover:bg-gray-100 disabled:opacity-30 text-[10px] font-bold">▲</button>
+                    <button type="button" disabled={i===subjectRows.length-1} title="Move down" onClick={() => { const rows=[...subjectRows]; [rows[i+1],rows[i]]=[rows[i],rows[i+1]]; writeRows(rows); }}
+                      className="w-7 h-6 rounded-md bg-white border border-gray-200 text-gray-500 hover:bg-gray-100 disabled:opacity-30 text-[10px] font-bold">▼</button>
+                  </div>
                   <select value={row.subjectName} onChange={(e) => updateSubjectRow(i, "subjectName", e.target.value)}
                     className="col-span-4 border border-gray-200 rounded-lg p-2 text-sm outline-none bg-white">
                     <option value="">Select Subject</option>
@@ -169,7 +175,7 @@ export default function ExamSubjects() {
                   <input type="number" value={row.fullMarks} onChange={(e) => updateSubjectRow(i, "fullMarks", e.target.value)}
                     placeholder="Full Marks" className="col-span-2 border border-gray-200 rounded-lg p-2 text-sm outline-none" />
                   <input type="number" value={row.passMarks} onChange={(e) => updateSubjectRow(i, "passMarks", e.target.value)}
-                    placeholder="Pass Marks" className="col-span-2 border border-gray-200 rounded-lg p-2 text-sm outline-none" />
+                    placeholder="Pass Marks" className="col-span-1 border border-gray-200 rounded-lg p-2 text-sm outline-none" />
                   <button type="button" onClick={() => writeRows(subjectRows.filter((_, ri) => ri !== i))}
                     className="col-span-2 text-xs text-red-600 hover:text-red-800 font-semibold">Remove</button>
                 </div>

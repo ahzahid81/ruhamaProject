@@ -235,7 +235,7 @@ const ResultSheet = () => {
                             <td className="px-2 py-1 border border-slate-300 font-medium">{e.subjectName} <span className="text-slate-400 text-[10px]">Combined</span></td>
                             {(data.examColumns || []).map((c) => {
                               const p = (e.parts || []).find((x) => String(x.examId) === String(c._id));
-                              return <td key={c._id} className="px-1 py-1 border border-slate-300 text-center font-semibold">{p ? Math.round(Number(p.countedMarks || 0)) : "-"}</td>;
+                              return <td key={c._id} className="px-1 py-1 border border-slate-300 text-center font-semibold">{p ? (p.notApplicable ? "-" : Math.round(Number(p.countedMarks || 0))) : "-"}</td>;
                             })}
                             {si === 0 && showAtt && (
                               <td className="px-1 py-1 border border-slate-300 text-center align-top" rowSpan={subs.length * 2 + 1}>
@@ -255,7 +255,7 @@ const ResultSheet = () => {
                             <td className="px-2 py-1 border border-slate-300 text-[10px] text-slate-500">{e.subjectName} Actual</td>
                             {(data.examColumns || []).map((c) => {
                               const p = (e.parts || []).find((x) => String(x.examId) === String(c._id));
-                              return <td key={c._id} className="px-1 py-1 border border-slate-300 text-center text-slate-500">{p ? Math.round(Number(p.obtainedMarks || 0)) : "-"}</td>;
+                              return <td key={c._id} className="px-1 py-1 border border-slate-300 text-center text-slate-500">{p ? (p.notApplicable ? "N/A" : Math.round(Number(p.obtainedMarks || 0))) : "-"}</td>;
                             })}
                           </tr>
                         </React.Fragment>

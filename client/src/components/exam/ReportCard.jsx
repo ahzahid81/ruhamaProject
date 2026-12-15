@@ -212,8 +212,8 @@ const ReportCard = ({ data, id }) => {
                             const p = (e.parts || []).find((x) => String(x.examId) === String(c._id));
                             return (
                               <Fragment key={c._id}>
-                                <td className="px-1 py-1 text-center border border-slate-200 font-semibold">{p ? Number(p.countedMarks).toFixed(0) : "-"}</td>
-                                <td className="px-1 py-1 text-center border border-slate-200 text-slate-500">{p ? p.obtainedMarks : "-"}</td>
+                                <td className="px-1 py-1 text-center border border-slate-200 font-semibold">{p ? (p.notApplicable ? "-" : Math.round(Number(p.countedMarks||0))) : "-"}</td>
+                                <td className="px-1 py-1 text-center border border-slate-200 text-slate-500">{p ? (p.notApplicable ? "N/A" : p.obtainedMarks) : "-"}</td>
                               </Fragment>
                             );
                           })}

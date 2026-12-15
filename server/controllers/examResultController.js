@@ -248,6 +248,7 @@ const buildCombinedData = async (exam, className, options = {}) => {
     const sid = String(s._id);
     const byExam = resultsByStudent.get(sid) || new Map();
     const att = attendanceByStudent.get(sid) || { markedDays: 0, presentDays: 0 };
+    const studentIsHifz = [...byExam.values()].some((r) => !!r.isHifz);
 
     let totalFull = 0;
     let totalObtained = 0;
@@ -258,6 +259,7 @@ const buildCombinedData = async (exam, className, options = {}) => {
       let subFull = 0;
       let subObtained = 0;
       let subCounted = 0;
+      let applicableWeight = 0;
       let found = false;
       const parts = [];
 
@@ -267,17 +269,48 @@ const buildCombinedData = async (exam, className, options = {}) => {
         const e = result ? (result.entries || []).find((en) => String(en.subjectName || "").trim().toLowerCase() === g.key || g.examSubjectIds.some((x) => x.subjectId === String(en.subject))) : null;
         const fm = e ? Number(e.fullMarks) || 0 : 0;
         const ob = e ? Number(e.obtainedMarks) || 0 : 0;
-        if (e) { found = true; subFull += fm; subObtained += ob; }
-        const pct = fm ? (ob / fm) * 100 : 0;
         const ew = Number(weightByExam.get(examId)) || 0;
-        const counted = fm ? (ob / fm) * ew : 0; // accurate: contributes ew points max
-        subCounted += counted;
-        parts.push({ examId, examName: examDoc.examName, weight: Math.round(ew), fullMarks: fm, obtainedMarks: ob, percentage: Math.round(pct), countedMarks: Math.round(counted), status: e ? e.status : "Absent" });
+        const isExamHifz = !!result?.isHifz;
+        const notApplicable = !e && (studentIsHifz || isExamHifz);
+
+        if (e) { found = true; subFull += fm; subObtained += ob; applicableWeight += ew; }
+        else if (!notApplicable) { applicableWeight += ew; } // missing in a required exam counts as absent
+
+        const pct = fm ? (ob / fm) * 100 : 0;
+        // round each exam counted mark; subject total = sum of these rounded values (consistent cells)
+        const counted = (e && fm) ? Math.round((ob / fm) * ew) : 0;
+        if (e) subCounted += counted;
+        parts.push({
+          examId, examName: examDoc.examName, weight: Math.round(ew), fullMarks: fm, obtainedMarks: ob,
+          percentage: Math.round(pct), countedMarks: counted,
+          status: e ? e.status : (notApplicable ? "N/A" : "Absent"), notApplicable
+        });
       });
 
+      // Hifz students: only include subjects they actually took (not applicable otherwise)
+      if (!found) return;
+
       const actualPercentage = subFull ? (subObtained / subFull) * 100 : 0;
-      const countedMarks = Math.round(subCounted); // round per-subject total
-      if (found) { totalFull += subFull; totalObtained += subObtained; }
+      // Renormalize to totalExamWeight when some exams were not applicable (hifz)
+      const baseWeight = applicableWeight > 0 ? applicableWeight : (totalExamWeight || 100);
+      let countedMarks;
+      if (studentIsHifz && applicableWeight > 0 && applicableWeight !== totalExamWeight) {
+        // scale each applicable part so displayed cells sum to rounded total
+        const target = Math.round((subCounted / baseWeight) * (totalExamWeight || 100));
+        let running = 0;
+        const applicableParts = parts.filter((p) => !p.notApplicable && p.fullMarks > 0);
+        applicableParts.forEach((p, idx) => {
+          if (idx === applicableParts.length - 1) {
+            p.countedMarks = target - running;
+          } else {
+            p.countedMarks = Math.round((p.countedMarks / (subCounted || 1)) * target);
+            running += p.countedMarks;
+          }
+        });
+        countedMarks = target;
+      } else {
+        countedMarks = Math.round(subCounted); // sum of rounded per-exam counted
+      }
       weightedTotal += countedMarks;
       // grade/GPA based on rounded subject total (out of totalExamWeight)
       const subjectMax = totalExamWeight > 0 ? totalExamWeight : 100;
@@ -292,9 +325,9 @@ const buildCombinedData = async (exam, className, options = {}) => {
         actualPercentage: Math.round(actualPercentage),
         weightedMarks: countedMarks,
         parts,
-        grade: found ? gradeInfo.grade : "Abs",
-        gradePoint: found ? gradeInfo.gradePoint : 0,
-        status: found ? gradeInfo.status : "Absent",
+        grade: gradeInfo.grade,
+        gradePoint: gradeInfo.gradePoint,
+        status: gradeInfo.status,
       });
     });
 
@@ -343,7 +376,7 @@ const buildCombinedData = async (exam, className, options = {}) => {
       academicSession: exam.academicSession,
       entries,
       examColumns,
-      isHifz: false,
+      isHifz: studentIsHifz,
       totalFullMarks: finalMax || 100,
       totalObtained: finalTotal,
       percentage: finalPercentage,

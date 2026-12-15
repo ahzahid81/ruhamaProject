@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import api from "../../services/api";
+import axios from "axios";
 import Toast from "../../components/Toast";
 import ReportCard from "../../components/exam/ReportCard";
 import { ArrowLeft, Printer, Loader2 } from "lucide-react";
+
+const publicApi = axios.create({ baseURL: import.meta.env.VITE_API_URL });
 
 const ReportCardPage = () => {
   const [searchParams] = useSearchParams();
@@ -12,8 +14,8 @@ const ReportCardPage = () => {
   const navigate = useNavigate();
 
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(Boolean(examId && studentId));
+  const [error, setError] = useState(examId && studentId ? "" : "Missing exam or student.");
   const [toast, setToast] = useState(null);
   const [isPrinting, setIsPrinting] = useState(false);
   const printTimeoutRef = useRef(null);
@@ -21,7 +23,7 @@ const ReportCardPage = () => {
   useEffect(() => {
     if (!examId || !studentId) return;
     let active = true;
-    api
+    publicApi
       .get(`/exams/${examId}/results/student/${studentId}`)
       .then((res) => {
         if (!active) return;
@@ -32,6 +34,9 @@ const ReportCardPage = () => {
         if (!active) return;
         setError(err.response?.data?.message || "Failed to load report card.");
         setLoading(false);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -69,7 +74,7 @@ const ReportCardPage = () => {
     return (
       <div className="p-6 max-w-6xl mx-auto">
         <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center">
-          <p className="text-4xl mb-3">🎓</p>
+          <p className="text-4xl mb-3">📄</p>
           <p className="text-gray-400 text-sm">{error || (!examId || !studentId ? "Missing exam or student." : "Report card not found.")}</p>
           <button onClick={() => navigate(-1)} className="mt-5 px-5 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 transition">
             Go Back

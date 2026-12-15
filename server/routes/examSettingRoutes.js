@@ -153,7 +153,6 @@ getResults
 
 router.get(
 "/:examId/results/student/:studentId",
-protect,
 getResult
 );
 

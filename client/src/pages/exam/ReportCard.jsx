@@ -112,17 +112,16 @@ const ReportCardPage = () => {
         {`
           @page {
             size: A4 portrait;
-            margin: 0;
+            margin: 6mm;
           }
 
           @media print {
             html, body {
-              margin: 0;
-              padding: 0;
-              width: 100%;
-              height: 100%;
-              background: white;
-              overflow: hidden;
+              margin: 0 !important;
+              padding: 0 !important;
+              background: white !important;
+              height: auto !important;
+              overflow: visible !important;
             }
 
             body * {
@@ -134,16 +133,16 @@ const ReportCardPage = () => {
             }
 
             #report-card {
-              position: fixed;
+              position: absolute;
               left: 0;
               top: 0;
-              width: 210mm;
-              height: 297mm;
-              overflow: hidden;
-              page-break-after: avoid;
-              page-break-inside: avoid;
-              margin: 0;
-              padding: 0;
+              width: 100% !important;
+              max-width: none !important;
+              min-height: 0 !important;
+              height: auto !important;
+              overflow: visible !important;
+              margin: 0 !important;
+              padding: 0 !important;
               background: white;
               box-shadow: none !important;
               border: none !important;
@@ -159,33 +158,13 @@ const ReportCardPage = () => {
               color-adjust: exact !important;
             }
 
-            .report-card .grid {
-              display: grid !important;
-            }
-
-            .report-card .grid-cols-12 {
-              grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
-            }
-
-            .report-card .grid-cols-4 {
-              grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-            }
-
-            .report-card .grid-cols-3 {
-              grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-            }
-
-            .report-card .grid-cols-2 {
-              grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-            }
-
-            .report-card .col-span-3 {
-              grid-column: span 3 / span 3 !important;
-            }
-
-            .report-card .col-span-9 {
-              grid-column: span 9 / span 9 !important;
-            }
+            .report-card .grid { display: grid !important; }
+            .report-card .grid-cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)) !important; }
+            .report-card .grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+            .report-card .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+            .report-card .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+            .report-card .col-span-3 { grid-column: span 3 / span 3 !important; }
+            .report-card .col-span-9 { grid-column: span 9 / span 9 !important; }
           }
         `}
       </style>

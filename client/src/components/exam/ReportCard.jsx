@@ -70,7 +70,7 @@ const ReportCard = ({ data, id }) => {
       </div>
 
       {/* BODY */}
-      <div className="flex-1 px-5 py-2 print:px-3 print:py-1 relative flex flex-col min-h-0 overflow-hidden">
+      <div className="px-5 py-2 print:px-3 print:py-1 relative flex flex-col">
         {/* Watermark Logo */}
         <img
           src={logo}
@@ -92,7 +92,7 @@ const ReportCard = ({ data, id }) => {
         <div className="relative flex-shrink-0 grid grid-cols-12 gap-3 items-stretch">
           {/* Photo */}
           <div className="col-span-3 flex flex-col">
-            <div className="flex-1 border border-slate-200 rounded-xl p-1.5 bg-white shadow-sm flex flex-col">
+            <div className="flex-1 border border-slate-200 rounded-xl p-1 bg-white shadow-sm flex flex-col">
               {student.photo ? (
                 <img
                   src={student.photo}
@@ -172,7 +172,7 @@ const ReportCard = ({ data, id }) => {
         </div>
 
         {/* MARKS TABLE */}
-        <div className="relative mt-0.5 flex-1 min-h-0 rounded-xl border border-slate-200 overflow-hidden shadow-sm flex flex-col print:mt-0">
+        <div className="relative mt-0.5 rounded-xl border border-slate-200 overflow-hidden shadow-sm print:mt-0">
           <div className="flex-shrink-0 bg-gradient-to-r from-[#07153B] to-[#12308F] text-white px-3 py-1.5 flex items-center justify-between">
             <h2 className="text-sm font-bold tracking-wide">Marks Sheet</h2>
             <span className="text-[10px] text-indigo-200 font-medium">{entries.length} Subjects</span>
@@ -321,62 +321,29 @@ const ReportCard = ({ data, id }) => {
           ))}
         </div>
 
-        {/* QR + VERIFICATION + SEAL */}
-        <div className="relative mt-1 flex-shrink-0 grid grid-cols-3 gap-3 items-center">
+        {/* QR + VERIFICATION + SIGNATURES */}
+        <div className="relative mt-1 flex-shrink-0 grid grid-cols-3 gap-3 items-end">
           <div className="border rounded-xl p-1 text-center bg-slate-50">
             <div className="flex justify-center">
               <QRCodeSVG
-                value={JSON.stringify({
-                  school: "Ruhama United School",
-                  type: "Result Card",
-                  exam: exam?.examName || "",
-                  session: exam?.academicSession || "",
-                  className: student.className || "",
-                  section: student.section || "",
-                  studentId: student.studentId || "",
-                  name: student.name || "",
-                  subjects: (entries || []).filter((e)=>e.subjectName!=="Attendance").map((e) => ({
-                    name: e.subjectName,
-                    total: Math.round(Number(e.weightedMarks ?? 0)),
-                    gpa: Number(e.gradePoint || 0),
-                    grade: e.grade || "",
-                    parts: (e.parts || []).map((p) => ({ exam: p.examName, actual: p.notApplicable ? "N/A" : Math.round(Number(p.obtainedMarks||0)), counted: p.notApplicable ? "-" : Math.round(Number(p.countedMarks||0)) }))
-                  })),
-                  attendance: result.attendance?.weight > 0 ? { present: result.attendance.presentDays, total: result.attendance.markedDays, percentage: Math.round(Number(result.attendance.percentage||0)), weight: result.attendance.weight } : null,
-                  total: Math.round(Number(result.totalObtained || 0)),
-                  percentage: Math.round(Number(result.percentage || 0)),
-                  gpa: isAbsent ? 0 : Number(result.gpa || 0),
-                  grade: result.grade || "",
-                  status: result.status || ""
-                })}
-                size={78}
+                value={`${window.location.origin}/exam/report-card?examId=${encodeURIComponent(String(exam?._id || result.exam || ""))}&studentId=${encodeURIComponent(String(student?._id || ""))}`}
+                size={72}
                 includeMargin
                 level="M"
               />
             </div>
-            <p className="mt-0.5 text-[8px] text-slate-500 font-medium">Scan for Verification</p>
+            <p className="mt-0.5 text-[8px] text-slate-500 font-medium">Scan to view report card</p>
           </div>
 
-          <div className="flex flex-col justify-center items-center text-center">
-            <p className={`text-3xl font-black ${isFail ? "text-red-500" : isAbsent ? "text-amber-500" : "text-emerald-500"}`}>
-              {isFail ? "X" : isAbsent ? "!" : "OK"}
-            </p>
-            <p className={`text-base font-black tracking-wide ${isFail ? "text-red-600" : isAbsent ? "text-amber-600" : "text-emerald-600"}`}>
-              {isFail ? "FAILED" : isAbsent ? "ABSENT" : "PASSED"}
-            </p>
-            <p className="text-[10px] text-slate-500">Final Result</p>
+          <div className="flex flex-col justify-end items-center text-center">
+            <SignatureBlock image={signatureController} title="Exam Controller" />
           </div>
 
-          <div className="border-2 border-dashed rounded-full w-24 h-24 mx-auto flex flex-col items-center justify-center text-center">
-            <p className="text-[9px] font-bold text-slate-400">Official Seal</p>
+          <div className="flex flex-col justify-end items-center text-center">
+            <SignatureBlock image={signaturePrincipal} title="Principal" />
           </div>
         </div>
 
-        {/* SIGNATURES */}
-        <div className="relative mt-2 print:mt-1 grid grid-cols-2 gap-12">
-          <SignatureBlock image={signatureController} title="Exam Controller" />
-          <SignatureBlock image={signaturePrincipal} title="Principal" />
-        </div>
       </div>
     </div>
   );

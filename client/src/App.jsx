@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+﻿import { useEffect } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -257,17 +257,7 @@ function App() {
             element={<ExamResults />}
 
           />
-          <Route
-
-            path="/exam/report-card"
-
-            element={
-              <ProtectedRoute>
-                <ReportCard />
-              </ProtectedRoute>
-            }
-
-          />
+                    <Route path="/exam/report-card" element={<ReportCard />} />
           <Route
 
             path="/exam/result-sheet"

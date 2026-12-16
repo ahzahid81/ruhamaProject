@@ -1,10 +1,12 @@
 ﻿import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import api from "../services/api";
+import axios from "axios";
 import GrandOpeningOverlay from "./GrandOpeningOverlay";
 import MaintenanceMode from "./MaintenanceMode";
 
-const PUBLIC_PATHS = ["/", "/events", "/gallery"];
+const publicApi = axios.create({ baseURL: import.meta.env.VITE_API_URL });
+
+const PUBLIC_PATHS = ["/", "/events", "/gallery", "/exam/report-card"];
 
 function isPublicPath(pathname) {
   if (pathname === "/") return true;
@@ -22,7 +24,7 @@ export default function SiteGate({ children }) {
     let mounted = true;
     const load = async () => {
       try {
-        const res = await api.get("/settings/public-status");
+        const res = await publicApi.get("/settings/public-status");
         if (!mounted) return;
         const next = {
           loading: false,

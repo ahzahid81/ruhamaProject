@@ -111,7 +111,7 @@ function App() {
         {/* Student Portal */}
         <Route path="/student-portal" element={<StudentPortal />} />
 
-        {/* Payment Receipt (available to staff and students) */}
+          {/* Payment Receipt (available to staff and students) */}
         <Route
           path="/payment/receipt/:id"
           element={
@@ -122,6 +122,9 @@ function App() {
             </StaffOrStudentRoute>
           }
         />
+
+        {/* Public report card (shareable link) */}
+        <Route path="/exam/report-card" element={<ReportCard />} />
 
         {/* Protected Layout */}
         <Route
@@ -258,7 +261,6 @@ function App() {
             element={<ExamResults />}
 
           />
-                    <Route path="/exam/report-card" element={<ReportCard />} />
           <Route
 
             path="/exam/result-sheet"

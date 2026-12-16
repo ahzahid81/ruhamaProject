@@ -1,9 +1,11 @@
-import api from "./api";
+import axios from "axios";
 import queryCache from "./queryClient";
+
+const publicApi = axios.create({ baseURL: import.meta.env.VITE_API_URL });
 
 const SETTINGS_KEY = "settings";
 
-const fetchSettings = () => api.get("/settings").then((res) => res.data);
+const fetchSettings = () => publicApi.get("/settings").then((res) => res.data);
 
 const settle = (entry) => {
   if (entry.status === "error") throw entry.error;

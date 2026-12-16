@@ -359,11 +359,12 @@ const buildCombinedData = async (exam, className, options = {}) => {
     const subjectEntries = entries.filter((e) => e.subjectName !== "Attendance");
     const graded = subjectEntries.filter((e) => e.status !== "Absent");
     const isAbsent = subjectEntries.length > 0 && graded.length === 0;
-    const finalGpa = graded.length ? Math.round(((graded.reduce((sum, e) => sum + (Number(e.gradePoint) || 0), 0) / graded.length)) * 100) / 100 : 0;
+    const hasFail = subjectEntries.some((e) => e.status === "Fail");
+    let finalGpa = graded.length ? Math.round(((graded.reduce((sum, e) => sum + (Number(e.gradePoint) || 0), 0) / graded.length)) * 100) / 100 : 0;
+    if (hasFail) finalGpa = 0;
     const finalMax = (subjectEntries.length * (totalExamWeight > 0 ? totalExamWeight : 100)) + (attendanceWeight > 0 ? Math.round(attendanceWeight) : 0);
     const finalTotal = Math.round(weightedTotal);
     const finalPercentage = finalMax ? Math.round((finalTotal / finalMax) * 100) : 0;
-    const finalGrade = getGrade(finalPercentage, 33, 100);
     const division = getDivision(isAbsent ? 0 : finalGpa);
 
     return {
@@ -381,9 +382,9 @@ const buildCombinedData = async (exam, className, options = {}) => {
       totalObtained: finalTotal,
       percentage: finalPercentage,
       gpa: isAbsent ? 0 : finalGpa,
-      grade: isAbsent ? "Abs" : finalGrade.grade,
+      grade: isAbsent ? "Abs" : division.grade,
       division: division.division,
-      status: isAbsent ? "Absent" : (subjectEntries.some((e) => e.status === "Fail") ? "Fail" : "Pass"),
+      status: isAbsent ? "Absent" : (hasFail ? "Fail" : "Pass"),
       examPercentage: finalPercentage,
       weightedPercentage: finalPercentage,
       attendance: { markedDays: att.markedDays, presentDays: att.presentDays, percentage: Math.round(attendancePercentage), weight: Math.round(attendanceWeight) },
